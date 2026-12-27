@@ -168,6 +168,8 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   window.Image = class { set src(v) { this.naturalWidth = 1000; this.naturalHeight = 750; setTimeout(() => this.onload && this.onload(), 0); } };
   await click(doc.querySelector('.navbtn[data-view="photo"]')); await sleep(300);
   check(viewOn() === "v-photo" && /Add a photo of your/.test(text($("ph-stage"))), "asks for a photo first");
+  check(!!$("ph-model"), "offers the 3D model for a VelocityOne"); await click("ph-model"); await sleep(100);
+  check(/can't show 3D/.test(text(doc.querySelector(".msg"))) && !$("ph-stage").querySelector("image"), "says so when there are no graphics");
   await window.pywebview.api.device_map_save("LEFT", [], PIC); await click(doc.querySelector('.navbtn[data-view="photo"]')); await sleep(300);
   check(!!$("ph-stage").querySelector("image") && /Mark buttons/.test(text($("ph-edit"))), "the photo shows");
   await click("ph-edit"); await sleep(300);

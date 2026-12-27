@@ -112,7 +112,7 @@ UI_PATH = os.path.join(HERE, "ui", "index.html")
 DEFAULT_PROFILE = os.path.join(ROOT, "examples", "HOSAS-EliteDangerous.xml")
 DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.1.0"
+APP_VERSION = "1.1.1"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -2057,6 +2057,7 @@ def window_check(out_path: str) -> int:
             window.evaluate_js("nav('photo'); 1")
             time.sleep(2)
             report["photo"] = window.evaluate_js("document.querySelector('#ph-stage image') ? 'drawn, ' + document.querySelectorAll('#ph-stage text').length + ' names' : document.getElementById('ph-stage').textContent")
+            report["model_marks"] = window.evaluate_js("A.three ? Object.keys(A.three.picture().spots).length : 0")
             report["fonts"] = window.evaluate_js("[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).join(', ')")
             report["script_errors"] = window.evaluate_js("JSON.stringify(window.__e)")
             window.evaluate_js("if (A.three) { A.three.draw(); A.three.still().then(d => { window.__p = d; }); } 1")

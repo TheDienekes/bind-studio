@@ -5,6 +5,7 @@
 //   view.panels(layout.panels)     what to write (bindstudio/overlay.py)
 //   view.live({ LEFT: { axes, buttons, hats } })   from Api.state().sticks
 //   view.set({ who, labels, angle }), view.run(true | false), view.still()
+//   view.picture()                 the bare model for the photo map, and where each control is on it
 //
 // Bundled into bindstudio/studio/viewer3d.js:  npm install && npm run build
 import * as THREE from 'three';
@@ -407,6 +408,74 @@ export function mount(host, { onPick } = {}) {
       paint(ratio());
       occlude();
       paint(ratio());
+    },
+    // The model on its own, straight on, with a round close-up of the trigger, which only shows from behind.
+    // { photo: JPEG data URL, spots: { b16: [x, y], ... } } with x and y from 0 to 1
+    picture() {
+      const size = 2000,
+        margin = 30,
+        kept = [camera.position.clone(), camera.quaternion.clone()],
+        v = new THREE.Vector3(),
+        spots = {};
+      const px = p => (p.project(camera), [((p.x + 1) / 2) * size, ((1 - p.y) / 2) * size]);
+      const shoot = (angle, zoom, at) => {
+        camera.position.copy(place(angle)).add(at).sub(TARGET);
+        camera.lookAt(at);
+        camera.zoom = zoom;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+        renderer.render(scene, camera);
+      };
+      pose({ role: '', cells: [] });
+      floor.visible = false;
+      renderer.setPixelRatio(1);
+      renderer.setSize(size, size, false);
+      renderer.setViewport(0, 0, size, size);
+      renderer.setScissor(0, 0, size, size);
+      camera.aspect = 1;
+
+      shoot([0, 42], 1, TARGET);
+      let [x0, y0, x1, y1] = [size, size, 0, 0]; // just the model, without the empty space around it
+      for (const o of solid) {
+        const at = o.geometry.attributes.position;
+        for (let i = 0; i < at.count; i++) {
+          const [x, y] = px(v.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld));
+          [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x), Math.max(y1, y)];
+        }
+      }
+      x0 = Math.max(0, x0 - margin);
+      y0 = Math.max(0, y0 - margin);
+      const out = document.createElement('canvas'),
+        w = (out.width = Math.min(size, x1 + margin) - x0),
+        h = (out.height = Math.min(size, y1 + margin) - y0),
+        c = out.getContext('2d');
+      c.drawImage(gl, -x0, -y0);
+      for (const k in anchors) {
+        const [x, y] = px(spotAt(k));
+        spots[k] = [(x - x0) / w, (y - y0) / h];
+      }
+
+      const r = w * 0.15,
+        cx = w - r - 12,
+        cy = r + 12;
+      shoot([140, 8], 4.6, spotAt('trigger'));
+      c.save();
+      c.beginPath();
+      c.arc(cx, cy, r, 0, 7);
+      c.clip();
+      c.drawImage(gl, cx - r, cy - r, 2 * r, 2 * r);
+      c.restore();
+      c.lineWidth = 5;
+      c.strokeStyle = COLOURS.pink;
+      c.stroke();
+      spots.trigger = [cx / w, cy / h];
+
+      floor.visible = true;
+      camera.position.copy(kept[0]);
+      camera.quaternion.copy(kept[1]);
+      dirty = true;
+      hiddenAt = 0;
+      return { photo: out.toDataURL('image/jpeg', 0.92), spots };
     },
     async still() {
       paint(2);

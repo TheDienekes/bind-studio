@@ -418,7 +418,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
         <div id="ph-tools"><div id="ph-names"><button class="tab" data-n="game">In the game</button><button class="tab" data-n="parts">Buttons</button></div>
           <button class="btn small" id="ph-edit">Mark buttons</button>
           <details id="ph-more-box"><summary class="btn small">More</summary><div id="ph-more">
-            <button data-do="angle">Add another angle</button><button data-do="turn">Turn the photo</button><button data-do="change">Change the photo</button>
+            <button data-do="angle">Add another angle</button><button data-do="turn">Turn the photo</button><button data-do="change">Change the photo</button><button data-do="model">Use the 3D model</button>
             <button data-do="save">Save as a picture</button><button data-do="share">Share this map</button><button data-do="import">Open a shared map</button><button data-do="remove">Remove</button></div></details></div></div>
       <div id="ph-bar"><div><div id="ph-ask" role="status"></div><div id="ph-count"></div></div><select id="ph-pick" aria-label="Pick a control from a list"></select><button class="btn small" id="ph-undo">Undo</button><button class="btn small" id="ph-crop">Crop…</button><button class="btn small hidden" id="ph-crop-no">Cancel</button></div>
       <div id="ph-stage" class="empty"></div>
@@ -1506,21 +1506,25 @@ async function bringOver() {
 
 /* ============================ 3D view ============================ */
 let threeSig = "";
+const NO_3D = "This PC can't show 3D right now. Updating the graphics driver usually fixes it.";
+function mountThree() {                                        // the 3D page and the photo map share it; false = no graphics here
+  if (A.three) return true;
+  try {
+    A.three = BindStudio3D.mount($("three-stage"), { onPick: (role, spot) => {
+      const p = A.ov.all.panels.find(x => x.role === role); openNamer(p.lines.flat().filter(c => c.spot === spot));
+    } });
+  } catch (e) { return false; }
+  A.threeSet = { who: "all", labels: true, angle: "Best view" };
+  $("three-stage").addEventListener("angle", () => { A.threeSet.angle = ""; threeBar(); });
+  return true;
+}
 function renderThree() {
   const o = A.ov; if (!o) return;
   const mine = o.all.panels.filter(p => p.velocityone), msg = $("three-msg");
   if (!mine.length) { if (msg) msg.innerHTML = `<div>There is a 3D model for the Turtle Beach VelocityOne Flightstick so far.<br>For any other controller, use a photo of it. <button class="link" onclick="nav('photo')">Open the photo map</button></div>`; return; }
-  if (!A.three) {
-    try {
-      A.three = BindStudio3D.mount($("three-stage"), { onPick: (role, spot) => {
-        const p = A.ov.all.panels.find(x => x.role === role); openNamer(p.lines.flat().filter(c => c.spot === spot));
-      } });
-      A.threeSet = { who: "all", labels: true, angle: "Best view" };
-      $("three-stage").addEventListener("angle", () => { A.threeSet.angle = ""; threeBar(); });
-      if (msg) msg.remove();
-      A.three.run(A.view === "three");
-    } catch (e) { if (msg) msg.textContent = "This PC can't show 3D right now. Updating the graphics driver usually fixes it."; return; }
-  }
+  if (!mountThree()) { if (msg) msg.textContent = NO_3D; return; }
+  if (msg) msg.remove();
+  A.three.run(A.view === "three");
   const sig = JSON.stringify(mine); if (sig !== threeSig) { threeSig = sig; A.three.panels(mine); threeBar(); }
 }
 function threeBar() {

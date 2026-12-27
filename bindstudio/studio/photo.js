@@ -176,6 +176,20 @@ const Photo = (() => {
     g.drawImage(old, -W * x, -H * y); P.undo = [];
     await store(P.map.spots.map(s => ({ ...s, x: (s.x - x) / w, y: (s.y - y) / h })).filter(s => s.x >= 0 && s.y >= 0 && s.x <= 1 && s.y <= 1), jpeg(c));
   }
+  /* no photo needed for a stick we have a 3D model of: its picture, with everything marked */
+  const PARTS = { trigger: "Trigger", h1: "H1", h2: "H2", b16: "B16", b17: "B17", wheel: "Wheel", ll: "Left lever", rl: "Right lever", ax: "Stick" };
+  const panelOf = role => A.ov && A.ov.all.panels.find(p => p.role === role && p.velocityone);
+  async function useModel() {
+    const panel = panelOf(P.role); if (!panel) return;
+    if (!mountThree()) { note("err", NO_3D); return; }
+    const made = A.three.picture(), spots = {};
+    for (const c of panel.lines.flat()) {
+      if (!c.ref || !made.spots[c.spot]) continue;
+      const [x, y] = made.spots[c.spot], s = spots[c.spot] = spots[c.spot] || { x, y, name: PARTS[c.spot] || "", controls: [] };
+      for (const number of c.key === "look" ? [4, 5] : [c.ref.number]) { const one = { kind: c.ref.kind, number }; if (!s.controls.some(q => same(q, one))) s.controls.push(one); }
+    }
+    P.undo = []; P.edit = false; await store(Object.values(spots), made.photo);
+  }
   let another = false;
   function choose(more) { another = !!more; $("ph-file").value = ""; $("ph-file").click(); }
 
@@ -274,22 +288,22 @@ const Photo = (() => {
     const show = !!(m && P.photo);
     $("ph-tools").classList.toggle("hidden", !show); $("ph-bar").classList.toggle("hidden", !show || !P.edit); $("ph-more-box").classList.toggle("hidden", !show);
     $("ph-edit").textContent = P.edit ? "Done" : "Mark buttons"; $("ph-edit").classList.toggle("primary", P.edit || !!m && !m.spots.length);
-    $("ph-names").classList.toggle("hidden", P.edit);
+    $("ph-names").classList.toggle("hidden", P.edit); document.querySelector('#ph-more [data-do="model"]').classList.toggle("hidden", !panelOf(P.role));
     $("ph-names").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.n === P.names); b.setAttribute("aria-pressed", String(b.dataset.n === P.names)); });
     stage.classList.toggle("empty", !show); stage.classList.toggle("editing", P.edit); P.live = []; P.bar = "";
     if (!show) {
       P.sig = "";
       stage.innerHTML = !m ? `<p>${roles.length ? "Loading…" : "Set up a controller first, then come back to add its photo."}</p>`
-        : `<h2>Add a photo of your ${esc(word())}</h2><p>Take it straight on, in good light, with the buttons showing. Then press each button and click it in the photo. You can add more angles later.</p>
-          <div class="actions"><button class="btn primary" id="ph-first">Choose a photo</button><button class="btn" id="ph-import0">Open a shared map</button>${m.twin ? `<button class="btn" id="ph-twin">Use the photo from your ${esc(m.twin.word.replace(/ hand$/, " stick"))}</button>` : ""}</div>
+        : `<h2>Add a photo of your ${esc(word())}</h2><p>${panelOf(P.role) ? "We have a 3D model of this one, with every button already marked. Or use your own photo: take it" : "Take it"} straight on, in good light, with the buttons showing. Then press each button and click it in the photo. You can add more angles later.</p>
+          <div class="actions">${panelOf(P.role) ? `<button class="btn primary" id="ph-model">Use the 3D model</button>` : ""}<button class="btn ${panelOf(P.role) ? "" : "primary"}" id="ph-first">Choose a photo</button><button class="btn" id="ph-import0">Open a shared map</button>${m.twin ? `<button class="btn" id="ph-twin">Use the photo from your ${esc(m.twin.word.replace(/ hand$/, " stick"))}</button>` : ""}</div>
           <p class="hint">Or drop a picture here, or paste one with Ctrl + V. It stays on this PC.</p>`;
-      if (m) { $("ph-first").onclick = () => choose(false); $("ph-import0").onclick = importMap; if (m.twin) $("ph-twin").onclick = async () => take(await call("device_map_copy", P.role, m.twin.role)); }
+      if (m) { if ($("ph-model")) $("ph-model").onclick = useModel; $("ph-first").onclick = () => choose(false); $("ph-import0").onclick = importMap; if (m.twin) $("ph-twin").onclick = async () => take(await call("device_map_copy", P.role, m.twin.role)); }
       return;
     }
     P.sc = scene(room()); P.sig = signature(); stage.innerHTML = svg(P.sc);
     P.map.spots.forEach((s, n) => { const el = k => stage.querySelector("#ph-" + k); P.live.push({ s, all: pieces(s).map((p, i) => ({ p, dot: el(`p${n}-${i}`), row: el(`r${n}-${i}`) })), mark: el(`m${n}`), knob: el(`k${n}`), line: el(`l${n}`), box: el(`b${n}`), was: {}, moved: 0 }); });
     $("ph-hint").textContent = P.edit ? "Drag a mark to move it. Click one to rename it or take it off." : !m.spots.length ? "Nothing is marked yet. Press Mark buttons to start."
-      : P.names === "game" && !P.map.spots.some((s, n) => rowsOf(s, n).length) ? "This layout has no names for these buttons yet. Show Buttons to see what each one is called." : "The photo follows your real controller. Names change with your layout.";
+      : P.names === "game" && !P.map.spots.some((s, n) => rowsOf(s, n).length) ? "This layout has no names for these buttons yet. Show Buttons to see what each one is called." : "The picture follows your real controller. Names change with your layout.";
     bar(); light();
   }
   const signature = () => JSON.stringify([room(), P.role, P.edit, P.names, P.map && P.map.spots, A.ov && A.ov.all.panels.find(p => p.role === P.role), ((A.S || {}).labels || {})[P.role]]);
@@ -335,7 +349,7 @@ const Photo = (() => {
   $("ph-undo").onclick = () => { if (P.undo.length) { const s = P.undo.pop(); store(s); } };
   $("ph-pick").onchange = e => { const [kind, n] = e.target.value.split("."); if (n) ask([{ kind, number: +n }]); };
   $("ph-names").querySelectorAll("button").forEach(b => b.onclick = () => { P.names = b.dataset.n; draw(); });
-  const more = { angle: () => choose(true), change: () => choose(false), turn: turnPhoto, import: importMap,
+  const more = { angle: () => choose(true), change: () => choose(false), turn: turnPhoto, model: useModel, import: importMap,
     save: async () => { const was = P.edit; P.edit = false; const url = await still(); P.edit = was; const r = await call("save_picture", url); if (r && r.path) note("ok", `Saved to ${esc(r.path)}`); },
     share: async () => { const r = await call("device_map_export", P.role); if (r && r.path) note("ok", `Saved to ${esc(r.path)}. Anyone with the same model can open it. It holds your photo and the button names, nothing about you or your PC.`); },
     remove: async () => { $("ph-remove").showModal(); } };
@@ -376,6 +390,7 @@ const Photo = (() => {
     openFor(role) { P.role = role; P.edit = false; nav("photo"); },
     tick() {                                                   // every state poll while the page is open
       const roles = (A.S && A.S.roles) || []; if (!P.role && roles.length) { open(P.role = roles[0]); return; }
+      if (P.map && !P.photo && !!panelOf(P.role) !== !!$("ph-model")) draw();      // the names came in after the page
       if (!P.map || !P.photo) return;
       if (P.edit) { if (!P.crop) watch(); bar(); }
       if (!drag && signature() !== P.sig) draw(); else light();
