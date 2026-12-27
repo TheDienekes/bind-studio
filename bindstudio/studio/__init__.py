@@ -52,7 +52,7 @@ def main(check: str = "", bring_from: str = "") -> int:
         api._overlay.settings["on"] = False
     window = webview.create_window(
         "Bind Studio", UI_PATH, js_api=api, width=1280, height=860, min_size=(820, 600),
-        **({"x": -6000, "y": 0, "focus": False} if check else {}),
+        **({"x": -6000, "y": 0, "focus": False} if check or os.environ.get("BINDSTUDIO_OFFSCREEN") else {}),
     )
     api._window = window
     window.events.closed += lambda: _closed(window, api)

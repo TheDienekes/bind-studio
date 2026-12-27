@@ -2373,6 +2373,81 @@ def window_check(out_path: str) -> int:
     return 0 if report["ok"] else 1
 
 
+def buttons_check(out_path: str) -> int:
+    """``BindStudio.exe --check-buttons file``: press every button on every page
+    of the real app and write down what went wrong. It changes and deletes
+    things, so it only runs on a copy of the data named by BINDSTUDIO_HOME.
+    What leaves the app (file pickers, administrator prompts, the overlay, the
+    game folder) is answered with "cancelled"."""
+    if os.path.normcase(os.environ.get("BINDSTUDIO_HOME", "")) != os.path.normcase(ROOT):
+        return 2
+    import webview
+    from bindstudio.studio import UI_PATH as studio_ui
+
+    class Pressed(Api):
+        def _no(self, *_a) -> dict:
+            return {"ok": False}
+        vjoy_setup = hidhide_setup = hidhide_allow = open_console = open_profile_folder = profile_deploy = _no
+
+        def _pick(self, *_a, **_k): return None
+        _pick_save = _pick_folder = _pick
+
+        def _overlay_start(self): pass
+
+    api = Pressed()
+    api._overlay.settings["on"] = False
+    window = webview.create_window("Bind Studio check", studio_ui, js_api=api, width=1280, height=860, hidden=True)
+    api._window = window
+    report: dict = {"ok": False, "pages": {}}
+    script = """(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), out = {}, errors = [];
+      window.onerror = m => { errors.push(String(m)); };
+      window.addEventListener('unhandledrejection', e => errors.push('promise: ' + (e.reason && e.reason.message || e.reason)));
+      window.confirm = () => true; window.prompt = () => 'Pressed'; window.alert = () => {};
+      showMode('app');
+      for (const page of ['home','devices','layout','game','details','overlay','three','photo']) {
+        nav(page); await wait(700);
+        const pressed = [], said = new Set(), seen = new Set(), root = document.getElementById('app') || document.body;
+        for (let i = 0; i < 90; i++) {
+          const name = b => (b.id || '') + '|' + (b.dataset.act || b.dataset.mode || '') + '|' + b.textContent.trim().slice(0, 30);
+          const b = [...root.querySelectorAll('button, .acc > .head, select')].find(b => b.offsetParent && !b.disabled && !seen.has(name(b)) && !(b.id || '').startsWith('nav-') && !b.closest('nav'));
+          if (!b) break;
+          seen.add(name(b)); pressed.push(b.textContent.trim().slice(0, 30));
+          try { if (b.tagName === 'SELECT') { b.selectedIndex = b.options.length - 1; b.dispatchEvent(new Event('change', {bubbles: true})); } else b.click(); }
+          catch (e) { errors.push(page + ' ' + name(b) + ': ' + e.message); }
+          await wait(140);
+          document.querySelectorAll('.msg.err').forEach(m => said.add(m.textContent.replace('✕', '').trim().slice(0, 200)));
+          if (A.mode !== 'app') { showMode('app'); nav(page); await wait(200); }
+        }
+        out[page] = {pressed, said: [...said], errors: errors.splice(0)};
+      }
+      window.__buttons = JSON.stringify(out);
+    })(); 1"""
+
+    def walk():
+        try:
+            window.events.loaded.wait(20)
+            time.sleep(3)
+            window.evaluate_js(script)
+            until = time.time() + 100
+            while time.time() < until and not window.evaluate_js("window.__buttons || ''"):
+                time.sleep(1)
+            report["pages"] = json.loads(window.evaluate_js("window.__buttons || '{}'"))
+            state = api.state()
+            report["after"] = {"error": state.get("error"), "layouts": [p["name"] for p in state["profiles"]], "roles": state["roles"]}
+            report["ok"] = bool(report["pages"]) and not any(p["errors"] for p in report["pages"].values())
+        except Exception as exc:
+            report["error"] = _say(exc)
+        finally:
+            with open(out_path, "w", encoding="utf-8") as fh:
+                json.dump(report, fh, indent=1, ensure_ascii=False)
+            api.shutdown()
+            window.destroy()
+
+    webview.start(walk)
+    return 0 if report["ok"] else 1
+
+
 def main(argv=None) -> int:
     """``python -m bindstudio`` opens the console; ``--studio`` opens the guided
     app instead (a frozen BindStudio.exe defaults to Studio; ``--console``
@@ -2390,6 +2465,8 @@ def main(argv=None) -> int:
     if "--check-start" in args:
         from bindstudio.studio import main as studio_main
         return studio_main(*args[args.index("--check-start") + 1:][:2])
+    if "--check-buttons" in args:
+        return buttons_check(args[args.index("--check-buttons") + 1])
     if "--check-window" in args:
         return window_check(args[args.index("--check-window") + 1])
     studio = ("--studio" in args) or (getattr(sys, "frozen", False) and "--console" not in args)

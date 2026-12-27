@@ -19,9 +19,10 @@ def script(cmds: List[str]) -> str:
     one command that had nothing to do must not stop the others."""
     line = '/s /c "' + " & ".join(cmds) + '"'
     return ("try { Start-Process -FilePath cmd.exe -Verb RunAs -Wait -WindowStyle Hidden -ErrorAction Stop -ArgumentList '"
-            + line.replace("'", "''") + "' } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; "
-            f"if ($e.NativeErrorCode -eq {REFUSED} -or $e.HResult -eq -2147023673 -or $e.Message -match 'canceled') {{ exit {REFUSED} }}; "
-            "[Console]::Error.WriteLine($e.Message); exit 1 }")
+            + line.replace("'", "''") + "' } catch { $said = $_.Exception.Message; "
+            # the answer "no" only comes back as text, in the language of this Windows
+            f"if ($said.Contains((New-Object ComponentModel.Win32Exception {REFUSED}).Message)) {{ exit {REFUSED} }}; "
+            "[Console]::Error.WriteLine($said); exit 1 }")
 
 
 def run(cmds: List[str]) -> None:
