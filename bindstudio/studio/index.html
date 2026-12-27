@@ -765,14 +765,12 @@ async function enterS1() {
   $("s1-list").innerHTML = present.map(d => devRow(d, "", false)).join("");
   $("s1-next").disabled = !present.length;
   $("s1-hint").textContent = "";
-  if (!present.length) {                 // hidden from games by an earlier copy, so hidden from this one too
-    const hh = await api().hidhide_status();
-    if (hh && hh.installed && !hh.app_listed) {
-      $("s1-hint").innerHTML = `Plugged in already? They may be hidden from this app. <button class="link" id="s1-allow">Let Bind Studio see them</button>`;
-      $("s1-allow").onclick = async () => { const r = await call("hidhide_allow"); if (r && r.ok) enterS1(); };
-    }
-  }
   startMotion();
+  const hh = await api().hidhide_status();        // hidden from games by an earlier copy, so hidden from this one too
+  if (hh && hh.installed && !hh.app_listed && (!present.length || (hh.cloak && (hh.hidden || []).length))) {
+    $("s1-hint").innerHTML = `${present.length ? "Missing one? Some controllers are" : "Plugged in already? They may be"} hidden from this app. <button class="link" id="s1-allow">Let Bind Studio see them</button>`;
+    $("s1-allow").onclick = async () => { const r = await call("hidhide_allow"); if (r && r.ok) enterS1(); };
+  }
 }
 $("s1-scan").onclick = enterS1;
 $("s1-next").onclick = () => go(2);

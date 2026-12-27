@@ -36,6 +36,8 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   const devs = (await window.pywebview.api.devices()).devices;
   devs.forEach(d => { d.was = d.present; d.present = false; }); await click("s1-scan"); await sleep(200);
   check(!!$("s1-allow"), "hidden controllers: offers to let the app see them");
+  devs[0].present = true; const askHide = window.pywebview.api.hidhide_status, hidden = await askHide(); window.pywebview.api.hidhide_status = async () => ({ ...hidden, cloak: true, hidden: ["HID\\VID_10F5&PID_7055\\2"], app_listed: devs[1].present });
+  await click("s1-scan"); await sleep(200); check(/Missing one/.test(text($("s1-hint"))), "one found, another hidden: still offers it"); window.pywebview.api.hidhide_status = askHide;
   await click("s1-allow"); await sleep(300);
   check(doc.querySelectorAll("#s1-list .dev").length === 2 && !$("s1-allow"), "and finds them after that");
   check(!$("s1-next").disabled, "Continue enabled");

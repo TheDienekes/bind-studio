@@ -21,10 +21,10 @@ Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and bu
 
 ## Install
 
-Run `BindStudio-Setup-1.1.1.exe`. It brings everything along and leaves alone what you already have:
+Run `BindStudio-Setup-1.1.2.exe`. It brings everything along and leaves alone what you already have:
 
 - [vJoy](https://github.com/jshafer817/vJoy), the virtual controller the game sees
-- [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice
+- [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice. The installer puts Bind Studio on its allowed list
 - Microsoft's WebView2, which draws the window
 
 Windows may warn that the installer is from an unknown publisher, because it isn't signed. Your layouts live in `%LOCALAPPDATA%\BindStudio` and stay there if you uninstall.

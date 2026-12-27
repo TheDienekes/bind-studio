@@ -13,7 +13,7 @@
 
 #define AppName "Bind Studio"
 #ifndef AppVersion
-  #define AppVersion "1.1.1"
+  #define AppVersion "1.1.2"
 #endif
 #define Publisher "Bind Studio"
 #define ExeName "BindStudio.exe"
@@ -70,7 +70,12 @@ Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"
 Filename: "{tmp}\vJoySetup.exe"; Parameters: "/S"; StatusMsg: "Installing vJoy virtual joystick driver..."; Flags: waituntilterminated; Check: not VJoyInstalled
 ; HidHide 1.5.x (Nefarius). MSI-style bootstrapper: /qn /norestart (what Chocolatey uses). May request a reboot.
 Filename: "{tmp}\HidHide_Setup.exe"; Parameters: "/qn /norestart"; StatusMsg: "Installing HidHide device firewall..."; Flags: waituntilterminated; Check: not HidHideInstalled
+; let Bind Studio see sticks that are hidden from games. Harmless when HidHide isn't there or needs a restart first.
+Filename: "{app}\{#ExeName}"; Parameters: "--hidhide-allow"; StatusMsg: "Letting Bind Studio see your controllers..."; Flags: runhidden waituntilterminated; Check: HidHideInstalled
 Filename: "{app}\{#ExeName}"; Description: "Launch {#AppName} now"; Flags: postinstall nowait skipifsilent
+
+[UninstallRun]
+Filename: "{app}\{#ExeName}"; Parameters: "--hidhide-forget"; Flags: runhidden waituntilterminated; RunOnceId: "HidHideForget"
 
 [UninstallDelete]
 ; user data stays in %LOCALAPPDATA%\BindStudio on purpose (profiles, calibrations)

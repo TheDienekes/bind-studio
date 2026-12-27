@@ -202,6 +202,26 @@ def allow_app() -> None:
         _run_elevated(cmds)
 
 
+def for_installer(allow: bool) -> int:
+    """``BindStudio.exe --hidhide-allow`` / ``--hidhide-forget``: put this app
+    on HidHide's allowed list, or take it off. The installer runs it, so there
+    is no permission prompt here. It never stops an install: without HidHide,
+    or before the restart its driver needs, the app offers the same later."""
+    try:
+        cli = find_cli()
+        if cli is None:
+            return 0
+        image = this_process_image()
+        listed = image.lower() in _run(cli, "--app-list").lower()
+        # in inverse mode the list is the programs that are blocked: stay off it
+        want = allow and not _inverse(cli)
+        if want != listed:
+            _run(cli, "--app-reg" if want else "--app-unreg", image)
+    except Exception:
+        pass
+    return 0
+
+
 def run_setup(cfg, dry_run: bool = False) -> Dict:
     """Whitelist this app, hide every configured physical stick, cloak on.
     One elevated console (one UAC prompt), like vjoysetup."""

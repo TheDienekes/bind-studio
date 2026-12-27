@@ -14,7 +14,7 @@
     cal: null,
     enabled: false,
     vjoy: { error: "vJoyInterface.dll not found; is vJoy installed?", devices: [] },
-    hh: { installed: true, app_listed: false, cloak: false, all_hidden: false, to_hide: ["HID\\VID_10F5&PID_7055\\1", "HID\\VID_10F5&PID_7055\\2"], frozen: false, image: "C:\\...\\python3.11.exe" },
+    hh: { installed: true, app_listed: false, cloak: false, hidden: [], all_hidden: false, to_hide: ["HID\\VID_10F5&PID_7055\\1", "HID\\VID_10F5&PID_7055\\2"], frozen: false, image: "C:\\...\\python3.11.exe" },
     profiles: [],
     active: null,
     moved: new Set(),

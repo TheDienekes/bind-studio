@@ -112,7 +112,7 @@ UI_PATH = os.path.join(HERE, "ui", "index.html")
 DEFAULT_PROFILE = os.path.join(ROOT, "examples", "HOSAS-EliteDangerous.xml")
 DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.1.1"
+APP_VERSION = "1.1.2"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
