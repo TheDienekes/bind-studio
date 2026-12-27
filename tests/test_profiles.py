@@ -242,6 +242,31 @@ class TestHidHide(unittest.TestCase):
         raw = f'blah "{self.LEFT}" blah "{self.PAD}"'
         self.assertEqual(hidhide.instance_paths_for(raw, [(0x10F5, 0x7055)]), [self.LEFT])
 
+    def fake_cli(self, hidden, apps, cloak="on", inv="off"):
+        """What HidHide 1.5 really prints: each entry as the command that makes it."""
+        says = {"--dev-gaming": self.gaming(), "--cloak-state": f"--cloak-{cloak}\r\n", "--inv-state": f"--inv-{inv}\r\n",
+                "--dev-list": "".join(f'--dev-hide "{d}"\r\n' for d in hidden), "--app-list": "".join(f'--app-reg "{a}"\r\n' for a in apps)}
+        return lambda _cli, *args, **_kw: says[args[0]]
+
+    def test_reads_back_what_hidhide_lists(self):
+        from types import SimpleNamespace as Cfg
+        from unittest import mock
+        from bindstudio import hidhide
+        me, cfg = r"C:\Program Files\Bind Studio\BindStudio.exe", Cfg(devices=[Cfg(vid=0x10F5, pid=0x7055)])
+
+        def look(*a, **k):
+            with mock.patch.object(hidhide, "_run", self.fake_cli(*a, **k)), mock.patch.object(hidhide.sys, "platform", "win32"), \
+                    mock.patch.object(hidhide, "this_process_image", return_value=me):
+                return hidhide.status(cfg, "HidHideCLI.exe")
+        good = look([self.LEFT.lower()], [me])
+        self.assertTrue(good["all_hidden"] and good["app_listed"] and good["cloak"], good)
+        self.assertEqual(good["hidden"], [self.LEFT.lower()])
+        bad = look([self.PAD], [me + ".old"], cloak="off")
+        self.assertEqual(bad["to_hide"], [self.LEFT])
+        self.assertFalse(bad["all_hidden"] or bad["app_listed"] or bad["cloak"])
+        self.assertEqual(look([], [r"C:\Games\StarCitizen.exe"], inv="on")["blocked"], [r"C:\Games\StarCitizen.exe"])
+        self.assertEqual(hidhide.listed(f"{self.LEFT}\n\n--cloak-on\n"), [self.LEFT])       # a bare list reads the same
+
     def test_letting_the_app_see_devices_hides_nothing(self):
         from bindstudio import hidhide
         cmds = hidhide.commands("cli.exe", r"C:\\BindStudio.exe", [], cloak=False)

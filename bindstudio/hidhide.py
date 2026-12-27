@@ -74,6 +74,17 @@ def _run(cli: str, *args: str, timeout: float = 20) -> str:
     return (proc.stdout or "") + (proc.stderr or "")
 
 
+def listed(text: str) -> List[str]:
+    """The entries of ``--dev-list`` or ``--app-list``. HidHideCLI prints them as
+    commands (``--dev-hide "HID\\VID_..."``), so the entry is what is in quotes."""
+    out = []
+    for line in text.splitlines():
+        m = re.match(r'\s*(?:--(?:dev-hide|app-reg)\s+)?"?([^"]+?)"?\s*$', line)
+        if m and "\\" in m.group(1):
+            out.append(m.group(1))
+    return out
+
+
 def instance_paths_for(gaming_json: str, vidpids) -> List[str]:
     """Device instance paths from ``HidHideCLI --dev-gaming`` output for the
     given (vid, pid) models. Parses the JSON; falls back to scanning the text
@@ -141,6 +152,10 @@ def commands(cli: str, image: str, instance_paths: List[str], cloak: bool = True
     return cmds
 
 
+def _is_listed(cli: str, image: str) -> bool:
+    return image.lower() in [a.lower() for a in listed(_run(cli, "--app-list"))]
+
+
 def _inverse(cli: str) -> bool:
     """HidHide's 'inverse application cloak': the list is programs that are
     BLOCKED (the games), everyone else sees the devices. Normal mode: the
@@ -165,13 +180,12 @@ def status(cfg, cli: Optional[str] = None) -> Dict:
     try:
         st["cloak"] = "on" in _run(cli, "--cloak-state").lower()
         st["inverse"] = _inverse(cli)
-        apps = _run(cli, "--app-list")
-        on_list = st["image"].lower() in apps.lower()
+        apps = listed(_run(cli, "--app-list"))
+        on_list = st["image"].lower() in [a.lower() for a in apps]
         st["app_listed"] = (not on_list) if st["inverse"] else on_list
         if st["inverse"]:
-            st["blocked"] = [ln.strip().strip('"') for ln in apps.splitlines() if ln.strip().lower().endswith(".exe")]
-        hidden = _run(cli, "--dev-list")
-        st["hidden"] = [ln.strip().strip('"') for ln in hidden.splitlines() if "VID_" in ln.upper()]
+            st["blocked"] = [a for a in apps if a.lower().endswith(".exe")]
+        st["hidden"] = [d for d in listed(_run(cli, "--dev-list")) if "VID_" in d.upper()]
         gaming = _run(cli, "--dev-gaming")
         want = instance_paths_for(gaming, models_to_hide(cfg))
         hidden_up = {h.upper() for h in st["hidden"]}
@@ -195,10 +209,10 @@ def allow_app() -> None:
         raise FileNotFoundError("HidHide is not installed.")
     image = this_process_image()
     inverse = _inverse(cli)
-    cmds = commands(cli, image, [], cloak=False, inverse=inverse, self_listed=image.lower() in _run(cli, "--app-list").lower())
+    cmds = commands(cli, image, [], cloak=False, inverse=inverse, self_listed=_is_listed(cli, image))
     if cmds:
         _run_elevated(cmds)
-        if not inverse and image.lower() not in _run(cli, "--app-list").lower():
+        if not inverse and not _is_listed(cli, image):
             raise RuntimeError("HidHide did not take Bind Studio onto its list. Restart Windows once, then try again.")
 
 
@@ -212,7 +226,7 @@ def for_installer(allow: bool) -> int:
         if cli is None:
             return 0
         image = this_process_image()
-        listed = image.lower() in _run(cli, "--app-list").lower()
+        listed = _is_listed(cli, image)
         # in inverse mode the list is the programs that are blocked: stay off it
         want = allow and not _inverse(cli)
         if want != listed:
@@ -240,13 +254,16 @@ def run_setup(cfg, dry_run: bool = False) -> Dict:
         raise RuntimeError("HidHide lists no connected device matching the configured sticks - "
                            "plug them in (and check Devices › Scan sees them) first.")
     inverse = _inverse(cli)
-    self_listed = image.lower() in _run(cli, "--app-list").lower()
+    self_listed = _is_listed(cli, image)
     cmds = commands(cli, image, paths, inverse=inverse, self_listed=self_listed)
     _run_elevated(cmds)
     after = status(cfg, cli)
     if after["error"] or not (after["app_listed"] and after["cloak"] and after.get("all_hidden")):
-        raise RuntimeError("HidHide did not take the change. Restart Windows once, then try again."
-                           + (f" ({after['error']})" if after["error"] else ""))
+        wrong = (after["error"] or ("Bind Studio is not on its list" if not after["app_listed"] else
+                                    "hiding is still switched off" if not after["cloak"] else
+                                    f"{len(after['to_hide'])} controller(s) still not hidden"))
+        raise RuntimeError(f"HidHide did not take the change: {wrong}. If you just installed HidHide, restart Windows once "
+                           "and try again. Otherwise open HidHide Configuration Client and check it there.")
     if inverse:
         note = (f"HidHide is in inverse mode: only the programs on its list are blocked. {len(paths)} stick interface(s) hidden, cloak on"
                 + (", and this app removed from the block list" if self_listed else "")

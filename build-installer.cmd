@@ -23,7 +23,7 @@ for %%F in ("%R%\vJoySetup.exe" "%R%\HidHide_Setup.exe" "%R%\MicrosoftEdgeWebvie
 
 set ISCC=
 for %%P in ("%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe" "%ProgramFiles%\Inno Setup 6\ISCC.exe" "%LocalAppData%\Programs\Inno Setup 6\ISCC.exe") do (
-  if not defined ISCC if exist %%P set ISCC=%%P
+  if not defined ISCC if exist %%P set ISCC=%%~P
 )
 if not defined ISCC (echo Inno Setup 6 not found - install it from https://jrsoftware.org/isdl.php & pause & exit /b 1)
 
