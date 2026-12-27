@@ -2410,7 +2410,7 @@ def buttons_check(out_path: str) -> int:
         const pressed = [], said = new Set(), seen = new Set(), root = document.getElementById('app') || document.body;
         for (let i = 0; i < 90; i++) {
           const name = b => (b.id || '') + '|' + (b.dataset.act || b.dataset.mode || '') + '|' + b.textContent.trim().slice(0, 30);
-          const b = [...root.querySelectorAll('button, .acc > .head, select')].find(b => b.offsetParent && !b.disabled && !seen.has(name(b)) && !(b.id || '').startsWith('nav-') && !b.closest('nav'));
+          const b = [...root.querySelectorAll('button, .acc > .head, select')].find(b => b.offsetParent && !b.disabled && !seen.has(name(b)) && !(b.id || '').startsWith('nav-') && !b.closest('.side'));
           if (!b) break;
           seen.add(name(b)); pressed.push(b.textContent.trim().slice(0, 30));
           try { if (b.tagName === 'SELECT') { b.selectedIndex = b.options.length - 1; b.dispatchEvent(new Event('change', {bubbles: true})); } else b.click(); }
