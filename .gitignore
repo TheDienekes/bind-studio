@@ -1,4 +1,7 @@
 __pycache__/
+hosas.toml.good
+*.broken-*
+start-problem.txt
 *.pyc
 *.pyo
 .pytest_cache/

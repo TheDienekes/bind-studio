@@ -19,6 +19,7 @@ import uuid
 from typing import Dict, List, Optional
 
 from bindstudio import known
+from hosas.files import replacing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REGISTRY_PATH = os.path.join(HERE, "devices", "registry.json")
@@ -112,7 +113,7 @@ class Registry:
 
     def save(self) -> None:
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
-        with open(self.path, "w", encoding="utf-8") as fh:
+        with replacing(self.path) as fh:
             json.dump({"devices": self.devices}, fh, indent=2, sort_keys=True)
 
     # ---- merging a scan
@@ -214,6 +215,6 @@ def add_role_to_config(cfg_path: str, role: str, device: dict, vjoy: int,
         text = text[:cut] + block + text[cut:]
     else:
         text = text.rstrip("\n") + "\n" + block
-    with open(cfg_path, "w", encoding="utf-8") as fh:
+    with replacing(cfg_path) as fh:
         fh.write(text)
     return block

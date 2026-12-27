@@ -34,7 +34,9 @@ WizardSmallImageFile=..\assets\setup-corner.bmp
 CloseApplications=force
 Compression=lzma2/max
 SolidCompression=yes
-ArchitecturesAllowed=x64compatible
+; the two drivers exist for Intel and AMD only, not for Windows on ARM
+ArchitecturesAllowed=x64os
+MinVersion=10.0
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=admin
 WizardStyle=modern
@@ -91,6 +93,14 @@ begin
   HidHideWasMissing := not HidHideInstalled;
   WizardForm.WelcomeLabel2.Caption := 'Every button, where you want it.' + #13#10#13#10 +
     'This installs Bind Studio and everything it needs: a virtual joystick (vJoy), a tool that hides your real sticks from the game (HidHide) and the Windows web view. What you already have is left alone.';
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  // files of a running app can't be removed
+  Result := True;
+  while Result and CheckForMutexes('Local\BindStudio.OneWindow') and not UninstallSilent do
+    Result := MsgBox('Bind Studio is open. Close it, then press OK.', mbInformation, MB_OKCANCEL) = IDOK;
 end;
 
 function VJoyInstalled: Boolean;

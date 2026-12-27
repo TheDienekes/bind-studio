@@ -7,6 +7,9 @@ the only thing that reliably tells two identical sticks apart.
 
 from __future__ import annotations
 
+import hashlib
+import re
+import threading
 from typing import Optional
 
 VELOCITYONE = (0x10F5, 0x7055)
@@ -52,19 +55,49 @@ def is_virtual(vid: int, pid: int) -> bool:
     return (int(vid or 0), int(pid or 0)) in VIRTUAL_VIDPIDS
 
 
-def enumerate_controllers():
+def _where(path) -> tuple:
+    r"""(which part of a controller, which USB socket) from a Windows path like
+    ``\\\\?\\hid#vid_10f5&pid_7055&mi_00&col01#7&1a2b3c4d&0&0000#{...}``."""
+    text = path.decode("utf-8", "replace") if isinstance(path, (bytes, bytearray)) else str(path or "")
+    bits = text.lower().split("#")
+    if len(bits) < 3:
+        return "", text
+    return "&".join(re.findall(r"(?:mi|col)_?\w+", bits[1])), bits[2]
+
+
+def port_serial(serial: str, path) -> str:
+    """A stand-in for the serial number of a controller that shares its number
+    (or the lack of one) with another of the same model: the socket it is in."""
+    return f"{serial}@{hashlib.sha1(_where(path)[1].encode()).hexdigest()[:8]}"
+
+
+def enumerate_controllers(known=()):
     """Every game controller interface Windows can see, any make:
     [{vid, pid, product, manufacturer, serial, path, usage}] - one entry per
-    (vid, pid, serial, usage), so a device with several interfaces lists once."""
+    (vid, pid, serial, usage), so a device with several interfaces lists once.
+
+    Two of the same model without a serial number of their own are told apart
+    by the socket they are in (port_serial). ``known`` holds the (vid, pid,
+    serial) already in use, so that one of a pair is still recognised when the
+    other is unplugged."""
     hid = _hid()
+    found = [i for i in hid.enumerate()
+             if i.get("usage_page") == 1 and i.get("usage") in GAME_USAGES
+             and not is_virtual(i.get("vendor_id"), i.get("product_id"))]
+    ids = lambda i: (i.get("vendor_id"), i.get("product_id"), (i.get("serial_number") or "").strip())
+    sockets = {}
+    for i in found:
+        part, socket = _where(i.get("path"))
+        sockets.setdefault((*ids(i), i.get("usage"), part), set()).add(socket)
+    pairs = {k[:3] for k, where in sockets.items() if len(where) > 1}
+    taken = {tuple(k) for k in known}
     seen, out = set(), []
-    for info in hid.enumerate():
-        if info.get("usage_page") != 1 or info.get("usage") not in GAME_USAGES:
-            continue
-        if is_virtual(info.get("vendor_id"), info.get("product_id")):
-            continue
-        key = (info.get("vendor_id"), info.get("product_id"),
-               (info.get("serial_number") or "").strip(), info.get("usage"))
+    for info in found:
+        vid, pid, serial = ids(info)
+        by_port = port_serial(serial, info.get("path"))
+        if (vid, pid, by_port) in taken or ((vid, pid, serial) in pairs and (vid, pid, serial) not in taken):
+            serial = by_port
+        key = (vid, pid, serial, info.get("usage"))
         if key in seen:
             continue
         seen.add(key)
@@ -73,7 +106,7 @@ def enumerate_controllers():
             "pid": int(info.get("product_id") or 0),
             "product": (info.get("product_string") or "").strip(),
             "manufacturer": (info.get("manufacturer_string") or "").strip(),
-            "serial": (info.get("serial_number") or "").strip(),
+            "serial": serial,
             "path": info.get("path"),
             "usage": int(info.get("usage") or 0),
         })
@@ -88,20 +121,23 @@ class Stick:
         self.serial = serial
         self.vid, self.pid = vid, pid
         self._dev = None
+        self._opening = threading.Lock()
         self._last: Optional[bytes] = None
         self.reports = 0
+        #: why it is not connected, "" when it is
+        self.problem = ""
         #: what the controller says about itself (engine/descriptor.py), b"" = it won't say
         self.descriptor = b""
         self._report_id: Optional[int] = None      # the report its controls are in; None = take them all
         self._pad = False                          # it sends no report ids, so put a 0 in front
 
-    def _ask(self) -> None:
+    def _ask(self, dev) -> None:
         """Read the descriptor. Two things depend on it: byte 0 is always the
         report id, also for controllers that send none; and reports of another
         kind (battery, vendor data) are not mistaken for the controls."""
         from bindstudio.engine.descriptor import main_report, parse
         try:
-            self.descriptor = bytes(self._dev.get_report_descriptor())
+            self.descriptor = bytes(dev.get_report_descriptor())
             fields, numbered = parse(self.descriptor)
         except Exception:                          # an old hidapi, or a device that refuses
             return
@@ -119,8 +155,20 @@ class Stick:
         self.reports += 1
 
     def open(self):
+        with self._opening:
+            if self._dev is None:
+                try:
+                    self._open()
+                    self.problem = ""
+                except HidError as exc:
+                    self.problem = str(exc)
+                    raise
+        return self
+
+    def _open(self) -> None:
         hid = _hid()
-        match = [s for s in enumerate_sticks(self.vid, self.pid) if s["serial"] == self.serial]
+        match = [s for s in enumerate_sticks(self.vid, self.pid)
+                 if self.serial in (s["serial"], port_serial(s["serial"], s["path"]))]
         if not match:
             raise HidError(f"no stick with serial {self.serial or '(none)'} is visible "
                            "(unplugged, or HidHide's cloak is on)")
@@ -130,16 +178,13 @@ class Stick:
         except OSError as exc:
             raise HidError(f"Windows would not open the controller: {exc}") from None
         dev.set_nonblocking(True)
+        self._ask(dev)
         self._dev = dev
-        self._ask()
-        return self
 
     def close(self):
-        if self._dev is not None:
-            try:
-                self._dev.close()
-            finally:
-                self._dev = None
+        dev, self._dev, self._last = self._dev, None, None
+        if dev is not None:
+            dev.close()
 
     @property
     def connected(self) -> bool:
@@ -147,13 +192,21 @@ class Stick:
 
     def latest(self) -> Optional[bytes]:
         """Newest report since the last call, or the previous one if none arrived."""
-        if self._dev is None:
+        dev = self._dev
+        if dev is None:
             return self._last
-        for _ in range(64):
-            data = self._dev.read(REPORT_LEN)
-            if not data:
-                break
-            self._keep(data)
+        try:
+            for _ in range(64):
+                data = dev.read(REPORT_LEN)
+                if not data:
+                    break
+                self._keep(data)
+        except (OSError, ValueError):             # pulled out, or the PC slept
+            self.problem = "unplugged"
+            try:
+                self.close()
+            except (OSError, ValueError):
+                pass
         return self._last
 
 
@@ -214,11 +267,14 @@ class Watcher:
         moved = []
         for key, dev in self._devs.items():
             latest = None
-            for _ in range(64):
-                data = dev.read(REPORT_LEN)
-                if not data:
-                    break
-                latest = bytes(data)
+            try:
+                for _ in range(64):
+                    data = dev.read(REPORT_LEN)
+                    if not data:
+                        break
+                    latest = bytes(data)
+            except (OSError, ValueError):         # pulled out while being watched
+                continue
             if latest is None:
                 continue
             prev = self._last.get(key)

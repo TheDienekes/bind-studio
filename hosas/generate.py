@@ -27,6 +27,7 @@ except ModuleNotFoundError:  # pragma: no cover
 
 from . import gremlin
 from .binds import split_filename, write_binds
+from .files import replacing
 from .model import (
     ERROR,
     POV_DIRECTIONS,
@@ -188,7 +189,7 @@ def dumps(spec: MappingSpec) -> str:
 
 
 def save(spec: MappingSpec, path: str) -> str:
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+    with replacing(path, newline="\n") as handle:
         handle.write(dumps(spec))
     return path
 

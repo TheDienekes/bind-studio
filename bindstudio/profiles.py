@@ -24,7 +24,8 @@ import time
 from dataclasses import dataclass, asdict
 from typing import Dict, List, Optional
 
-from hosas.binds import default_bindings_dir
+from hosas.files import replacing, set_aside
+from hosas.binds import default_bindings_dir, parse_binds
 
 #: What each supported game needs. ``binds`` = the game has a binds file we
 #: write; otherwise the profile is routing-only and you bind vJoy in-game.
@@ -50,14 +51,17 @@ GAMES: Dict[str, dict] = {
 }
 
 _BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
+_RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)", re.I)
 _SUFFIX_RE = re.compile(r"\.\d+\.\d+\.binds$", re.I)
 
 
 def safe_name(name: str) -> str:
     """A profile name that is also a valid folder / Elite preset name."""
     out = _BAD.sub("-", str(name)).strip(" .")
-    out = re.sub(r"\s+", " ", out)
-    return out[:80]
+    out = re.sub(r"\s+", " ", out)[:80].strip(" .")
+    if _RESERVED.match(out):                  # Windows keeps these for itself, with any ending
+        out = f"Layout {out}"
+    return out
 
 
 class ProfileError(Exception):
@@ -176,7 +180,7 @@ class Profile:
     def save(self) -> None:
         self.updated = _now()
         os.makedirs(self.folder, exist_ok=True)
-        with open(os.path.join(self.folder, "profile.json"), "w", encoding="utf-8") as fh:
+        with replacing(os.path.join(self.folder, "profile.json")) as fh:
             json.dump(self.to_dict(), fh, indent=2)
 
     def summary(self) -> dict:
@@ -213,6 +217,29 @@ class ProfileStore:
                 continue
         return out
 
+    def repair(self) -> List[str]:
+        """Folders whose profile.json is lost or damaged, but that still hold a
+        layout, get a new one made from the files. Returns their names. Only at
+        start: a layout being made has no profile.json yet either."""
+        done = []
+        if not os.path.isdir(self.root):
+            return done
+        for entry in sorted(os.listdir(self.root), key=str.lower):
+            folder = os.path.join(self.root, entry)
+            if entry.startswith("_") or not os.path.isfile(os.path.join(folder, "routing.xml")):
+                continue
+            try:
+                Profile.from_folder(folder)
+                continue
+            except (OSError, ValueError, TypeError):
+                pass
+            if os.path.isfile(os.path.join(folder, "profile.json")):
+                set_aside(os.path.join(folder, "profile.json"))
+            binds = next((f for f in sorted(os.listdir(folder)) if f.lower().endswith(".binds")), None)
+            Profile(name=entry, game="elite-dangerous" if binds else "vjoy-only", folder=folder, binds=binds, created=_now()).save()
+            done.append(entry)
+        return done
+
     def get(self, name: str) -> Profile:
         for p in self.list():
             if p.name.lower() == str(name).lower():
@@ -244,7 +271,7 @@ class ProfileStore:
     def set_active(self, name: str) -> Profile:
         p = self.get(name)
         os.makedirs(self.root, exist_ok=True)
-        with open(self._state_path, "w", encoding="utf-8") as fh:
+        with replacing(self._state_path) as fh:
             json.dump({"active": p.name}, fh)
         return p
 
@@ -379,6 +406,7 @@ class ProfileStore:
             raise ProfileError("the game folder has no copy of this preset to pull")
         if _same_file(p.binds_path, target):
             return {"source": target, "changed": False}
+        _must_read(target, "The game's copy of these bindings is damaged, so yours was kept. Press Save to game to put yours back.")
         archive = os.path.join(p.folder, "archive")
         os.makedirs(archive, exist_ok=True)
         backup = os.path.join(archive, os.path.basename(p.binds_path) + "." + _stamp() + ".bak")
@@ -396,6 +424,7 @@ class ProfileStore:
             raise ProfileError("set the game folder first")
         if not os.path.isdir(p.deploy_to):
             raise ProfileError(f"game folder not found: {p.deploy_to}")
+        _must_read(p.binds_path, "The bindings of this layout are damaged, so the game's copy was left alone.")
         target = p.deployed_path()
         backup = None
         if os.path.isfile(target) and not _same_file(p.binds_path, target):
@@ -419,8 +448,15 @@ def _copy_binds_as(src: str, dst: str, preset: str, strip: bool = False) -> None
     if strip:
         text = re.sub(r'<(Primary|Secondary|Binding)\s+Device="vJoy"(?:\s+\w+="[^"]*")*\s*/>',
                       lambda m: f'<{m.group(1)} Device="{{NoDevice}}" Key="" />', text)
-    with open(dst, "w", encoding="utf-8", newline="") as fh:
+    with replacing(dst, newline="") as fh:
         fh.write(text)
+
+
+def _must_read(path: str, sentence: str) -> None:
+    try:
+        parse_binds(path)
+    except Exception as exc:
+        raise ProfileError(sentence) from exc
 
 
 def _xml_attr(s: str) -> str:

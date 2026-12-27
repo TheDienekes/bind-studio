@@ -24,6 +24,9 @@ import time
 import zipfile
 from typing import Dict, List, Optional
 
+from hosas.files import replacing
+from hosas.gremlin import parse_profile
+from bindstudio.engine.layout import ReportLayout
 from hosas.binds import parse_binds, split_filename
 
 FORMAT = 1
@@ -138,15 +141,21 @@ def import_package(path: str, store, cfg, name: str, layouts_dir: str,
     tmpdir = os.path.join(store.root, "_import")
     os.makedirs(tmpdir, exist_ok=True)
     with zipfile.ZipFile(path, "r") as z:
+        if any(i.file_size > 20_000_000 for i in z.infolist()):
+            raise ValueError("this package holds files far bigger than a layout, so it was not opened")
         routing = os.path.join(tmpdir, "routing.xml")
         with open(routing, "wb") as fh:
             fh.write(z.read("routing.xml"))
         binds_src = None
         for n in z.namelist():
             if n.lower().endswith(".binds") and "/" not in n:
-                binds_src = os.path.join(tmpdir, n)
+                binds_src = os.path.join(tmpdir, re.sub(r'[<>:"\\|?*\x00-\x1f]+', "-", n))
                 with open(binds_src, "wb") as fh:
                     fh.write(z.read(n))
+        # nothing is made from a package that can't be read to the end
+        parse_profile(routing)
+        if binds_src:
+            parse_binds(binds_src)
         installed = []
         if install_layouts:
             for pkg_role, local_role in role_map.items():
@@ -156,6 +165,7 @@ def import_package(path: str, store, cfg, name: str, layouts_dir: str,
                 dest = os.path.join(layouts_dir, f"velocityone-{local_role}.json")
                 if os.path.isfile(dest):
                     continue                       # never clobber a calibrated stick
+                ReportLayout.from_dict(json.loads(z.read(member)))
                 os.makedirs(layouts_dir, exist_ok=True)
                 with open(dest, "wb") as fh:
                     fh.write(z.read(member))
@@ -192,6 +202,6 @@ def _remap_guids(routing_path: str, manifest: dict, cfg, role_map: Dict[str, str
         if src_guid:
             text, k = re.subn(re.escape(src_guid), dst_guid, text, flags=re.I)
             n += k
-    with open(routing_path, "w", encoding="utf-8") as fh:
+    with replacing(routing_path) as fh:
         fh.write(text)
     return n

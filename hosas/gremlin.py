@@ -20,6 +20,7 @@ import uuid
 import xml.etree.ElementTree as ET
 from typing import Optional
 
+from .files import replacing
 from .model import (
     GremlinMapping,
     GremlinProfile,
@@ -338,5 +339,5 @@ def serialise(root: ET.Element) -> str:
 
 
 def write_profile(path: str, root: ET.Element) -> None:
-    with open(path, "w", encoding="utf-8", newline="\n") as handle:
+    with replacing(path, newline="\n") as handle:
         handle.write(serialise(root))

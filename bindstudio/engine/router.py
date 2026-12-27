@@ -106,6 +106,9 @@ class Router:
             self._by_role.setdefault(r.role, []).append(r)
         #: (role, callback) - the calibrator taps raw reports for one stick
         self.tap = None
+        #: called with a role when its stick is plugged in again
+        self.on_return = None
+        self._finder: Optional[threading.Thread] = None
 
     # Back-compat for single-device callers/tests.
     @property
@@ -182,6 +185,25 @@ class Router:
         self._stop.clear()
         self._thread = threading.Thread(target=self._run, name="bindstudio-router", daemon=True)
         self._thread.start()
+        if self._finder is None or not self._finder.is_alive():
+            self._finder = threading.Thread(target=self._find, name="bindstudio-finder", daemon=True)
+            self._finder.start()
+
+    def _find(self) -> None:
+        """Pick up a stick again when it is plugged back in. On a thread of its
+        own: looking takes tens of milliseconds, too long between two frames."""
+        while not self._stop.wait(2.0):
+            for role, stick in list(self.sticks.items()):
+                if getattr(stick, "connected", True) or self._stop.is_set():
+                    continue
+                try:
+                    stick.open()
+                    if self._stop.is_set() or self.sticks.get(role) is not stick:
+                        stick.close()
+                    elif self.on_return:
+                        self.on_return(role)
+                except Exception:                 # still gone; Stick.problem says why
+                    pass
 
     def stop(self) -> None:
         self._stop.set()
@@ -194,7 +216,11 @@ class Router:
         window_start, window_frames = time.time(), 0
         while not self._stop.is_set():
             t0 = time.time()
-            self.step()
+            try:
+                self.step()
+            except Exception as exc:              # one bad frame must not end the engine
+                self.error = f"{type(exc).__name__}: {exc}"
+                self._stop.wait(0.05)
             window_frames += 1
             if t0 - window_start >= 1.0:
                 self.fps = window_frames / (t0 - window_start)
@@ -209,10 +235,14 @@ class Router:
         """Read every stick once and, if enabled, write vJoy. Safe to call
         from tests without the thread."""
         self.frames += 1
-        for role, stick in self.sticks.items():
-            st = self.state[role]
-            st.connected = bool(getattr(stick, "connected", True))
+        for role, stick in list(self.sticks.items()):
+            st = self.state.setdefault(role, StickState())
             report = stick.latest()
+            was, st.connected = st.connected, bool(getattr(stick, "connected", True))
+            if not st.connected:
+                if was:
+                    self._let_go(role)
+                continue
             if not report:
                 continue
             tap = self.tap
@@ -235,6 +265,19 @@ class Router:
                 continue
             for route in self._by_role.get(role, []):
                 self._write(route, decoded)
+
+    def _let_go(self, role: str) -> None:
+        """The stick is gone: whatever it held down must not stay down. Axes go
+        to the middle, except the ones a wheel moves step by step."""
+        st = self.state[role]
+        st.axes, st.raws, st.deltas = {k: 0.0 for k in st.axes}, {}, {}
+        st.buttons, st.hats = {k: False for k in st.buttons}, {k: None for k in st.hats}
+        if self.enabled:
+            for route in self._by_role.get(role, []):
+                spec = self.layout_for(role).axes.get(route.number)
+                if route.kind == "axis" and (route.axis_mode == "relative" or (spec is not None and spec.endless)):
+                    continue
+                self._write(route, st)
 
     def _write(self, route: Route, decoded) -> None:
         vjoy = self._device_for(route)

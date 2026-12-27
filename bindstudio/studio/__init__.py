@@ -38,9 +38,16 @@ def main(check: str = "", bring_from: str = "") -> int:
     except ImportError:
         print("pywebview is not installed:  pip install pywebview hidapi")
         return 2
-    from bindstudio.app import Api
+    from bindstudio.studio import single
+    if not check and not single.claim():
+        return 0
+    if not _has_webview2():
+        return 1
+    from bindstudio.app import ROOT, Api
 
+    started = _watch_start(os.path.join(ROOT, "start-problem.txt"))
     api = Api()
+    api._started = started
     if check:
         api._overlay.settings["on"] = False
     window = webview.create_window(
@@ -48,13 +55,58 @@ def main(check: str = "", bring_from: str = "") -> int:
         **({"x": -6000, "y": 0, "focus": False} if check else {}),
     )
     api._window = window
-    window.events.closed += api.shutdown
+    window.events.closed += lambda: _closed(window, api)
     # The icon goes through start(), which sets it on the window's own thread.
     # Never touch window.native from an event: those run on another thread, and
     # setting a property there holds Python's lock while it waits for a window
     # that is waiting for the same lock. That froze the app at random.
     webview.start(*([_check, (window, api, check, bring_from)] if check else []), icon=icon_path())
     return 0
+
+
+def _has_webview2() -> bool:
+    """The page needs Microsoft's WebView2. Without it pywebview falls back to
+    Internet Explorer, which shows an empty window; say what is missing instead."""
+    import sys
+    if sys.platform != "win32":
+        return True
+    from webview.platforms import winforms
+    if winforms.is_chromium:
+        return True
+    import ctypes
+    ctypes.windll.user32.MessageBoxW(None, "Bind Studio needs Microsoft's WebView2, which is not on this PC.\n\n"
+                                     "Run the Bind Studio installer again, it adds what is missing.", "Bind Studio", 0x10)
+    return False
+
+
+def _watch_start(path: str):
+    """If the window is not up after 25 seconds, write down what every thread
+    was doing, so that a freeze can be found afterwards. Returns the function
+    that ends the watch."""
+    import faulthandler
+    try:
+        log = open(path, "w", encoding="utf-8")
+        faulthandler.dump_traceback_later(25, file=log)
+    except (OSError, ValueError, RuntimeError):
+        return lambda: None
+
+    def started() -> None:
+        faulthandler.cancel_dump_traceback_later()
+        if not log.closed:
+            quiet = log.tell() == 0 and os.path.getsize(path) == 0
+            log.close()
+            if quiet:
+                os.remove(path)
+    return started
+
+
+def _closed(window, api) -> None:
+    """The main window closes the console with it: it has no engine alone."""
+    import webview
+    api.shutdown()
+    for other in list(webview.windows):
+        if other is not window:
+            other.destroy()
 
 
 def _check(window, api, out: str, bring_from: str) -> None:

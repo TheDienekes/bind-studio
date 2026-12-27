@@ -29,6 +29,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import Optional
 
+from .files import replacing
 from .model import (
     DEFAULT_VJOY_ALIASES,
     EliteBinding,
@@ -337,7 +338,7 @@ def _write_tree(tree: ET.ElementTree, out_path: str) -> None:
     body = ET.tostring(root, encoding="unicode")
     # Elite writes its own .binds files with CRLF line endings. Matching that
     # keeps a generated file byte-for-byte conventional with the game's own.
-    with open(out_path, "w", encoding="utf-8", newline="\r\n") as handle:
+    with replacing(out_path, newline="\r\n") as handle:
         handle.write('<?xml version="1.0" encoding="UTF-8" ?>\n')
         handle.write(body)
         handle.write("\n")

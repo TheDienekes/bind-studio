@@ -1048,7 +1048,7 @@ function gameLines(s) {
   if (s.vjoy_error) { l3.push(["bad", "The virtual controller driver isn't loaded."]); a3.push({ id: "vj", label: "Set up", run: () => call("vjoy_setup").then(() => call("reconnect")) }); }
   else if (vd.some(d => d.mismatch || d.twin)) { l3.push(["bad", "The virtual controllers aren't set up the way this layout expects."]); a3.push({ id: "vj2", label: "Fix", primary: true, run: () => call("vjoy_setup").then(() => call("reconnect")) }); }
   else if (vd.length) l3.push(["ok", `${vd.length} virtual controller${vd.length === 1 ? "" : "s"} for the game to see.`]);
-  if (!s.enabled) { l3.push(["bad", "Engine is off — nothing reaches the game."]); a3.push({ id: "on", label: "Turn it on", primary: true, run: () => call("toggle", true) }); }
+  if (!s.enabled) { l3.push(["bad", s.error ? `Engine is off: ${esc(s.error)}` : "Engine is off — nothing reaches the game."]); a3.push({ id: "on", label: "Turn it on", primary: true, run: () => call("toggle", true) }); }
   return [l3, a3];
 }
 
@@ -1575,6 +1575,7 @@ window.addEventListener("pywebviewready", async () => {
   document.querySelectorAll(".msg").forEach(m => m.remove());
   const a = api();
   const s = await a.boot(); A.S = s; render();
+  (s.notices || []).forEach(n => note("warn", esc(n), true));
   refreshDevices(false); refreshBindings(); refreshHidHide(); refreshOverlay(); poll();
   setInterval(() => { if (!document.hidden && A.mode === "app") refreshOverlay(); }, 3000);
   newDevTimer = setInterval(() => { if (A.mode === "app" && A.view === "home" && !document.hidden) refreshDevices(true); }, 6000);

@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field, asdict
+from hosas.files import replacing
+
 from typing import Dict, List, Optional
 
 HAT_DIRECTIONS = ["Up", "UpRight", "Right", "DownRight", "Down", "DownLeft", "Left", "UpLeft"]
@@ -160,7 +162,7 @@ class ReportLayout:
         return lay
 
     def save(self, path: str) -> str:
-        with open(path, "w", encoding="utf-8") as handle:
+        with replacing(path) as handle:
             json.dump(self.to_dict(), handle, indent=2)
         return path
 

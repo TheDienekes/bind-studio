@@ -109,7 +109,8 @@ class VJoy:
             return self
         if st != "free":
             raise VJoyError(f"vJoy device {self.device_id} is {st}"
-                            + (" — close Joystick Gremlin" if st == "busy" else ""))
+                            + (": another program is using it. Close Joystick Gremlin, or a second copy of Bind Studio" if st == "busy" else
+                               ". Press Set up on the Home page to make it" if st == "missing" else ""))
         if not self._dll.AcquireVJD(self.device_id):
             raise VJoyError("AcquireVJD failed")
         self._owned = True
@@ -138,6 +139,8 @@ class VJoy:
 
     def set_axis(self, number: int, value: float) -> None:
         """value in -1.0 .. 1.0"""
+        if number not in HID_USAGE:               # a layout made elsewhere can name a 9th axis
+            return
         value = max(-1.0, min(1.0, value))
         raw = int((value + 1.0) / 2.0 * (AXIS_MAX - AXIS_MIN) + AXIS_MIN)
         self._dll.SetAxis(raw, self.device_id, HID_USAGE[number])

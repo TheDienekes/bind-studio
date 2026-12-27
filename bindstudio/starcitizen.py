@@ -123,12 +123,21 @@ def _from_launcher_log(path: str) -> List[str]:
     return out
 
 
+def _own_drives() -> List[str]:
+    """Letters of the disks in this PC. A network drive that is away would
+    keep us waiting, and an empty card reader has nothing to say."""
+    import ctypes
+    kernel = ctypes.windll.kernel32
+    there = kernel.GetLogicalDrives()
+    return [c for i, c in enumerate(string.ascii_uppercase) if i >= 2 and there >> i & 1 and kernel.GetDriveTypeW(f"{c}:\\") == 3]
+
+
 def find_actionmaps() -> Optional[str]:
     """The binds file of the Star Citizen that was started last, else a LIVE
     install in the usual place."""
     folders = _from_launcher_log(os.path.join(os.environ.get("APPDATA", ""), "rsilauncher", "logs", "log.log"))
     if os.name == "nt":
-        for drive in string.ascii_uppercase[2:]:
+        for drive in _own_drives():
             for base in (r"Program Files\Roberts Space Industries", "Roberts Space Industries", r"Games\Roberts Space Industries"):
                 folders.append(f"{drive}:\\{base}\\StarCitizen\\LIVE")
     for folder in folders:

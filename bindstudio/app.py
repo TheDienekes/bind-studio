@@ -14,9 +14,11 @@ from python.org and whitelist that python.exe (or the PyInstaller exe later).
 
 from __future__ import annotations
 
+import filecmp
 import json
 import os
 import re
+import shutil
 import sys
 import threading
 import time
@@ -30,7 +32,6 @@ def _seed_data_dir(dest: str) -> None:
     """First run of an installed exe: copy the bundled seed (example
     routing/binds, the shared VelocityOne layout) into the data folder.
     Never overwrites anything already there."""
-    import shutil
     src = os.path.join(getattr(sys, "_MEIPASS", ""), "seed")
     if not os.path.isdir(src):
         return
@@ -60,12 +61,57 @@ device_aliases = ["vJoy", "vJoy Device"]
 '''
 
 
+def _say(exc: Exception) -> str:
+    """An error for the screen. Ours are written as sentences; the rest keep
+    their name, which is what a bug report needs."""
+    ours = isinstance(exc, (ValueError, RuntimeError)) or type(exc).__module__.split(".")[0] in ("bindstudio", "hosas", "zipfile")
+    return str(exc) if ours and str(exc) else f"{type(exc).__name__}: {exc}"
+
+
 def _first_settings(path: str) -> None:
     """A fresh install has no settings file, and naming a controller adds to it."""
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
+        with replacing(path) as fh:
             fh.write(FIRST_SETTINGS)
+
+
+def _keep_settings(path: str, cfg) -> None:
+    """Keep a copy of settings that work, for the day the file is damaged."""
+    kept = path + ".good"
+    try:
+        if cfg.devices and not (os.path.isfile(kept) and filecmp.cmp(path, kept, shallow=False)):
+            shutil.copyfile(path, kept)
+    except OSError:                               # a read-only folder: no copy then
+        pass
+
+
+def _load_settings(path: str, tell) -> object:
+    """Read the settings file. A damaged one is set aside, and the copy kept
+    from the last start that worked takes its place. ``tell`` gets a sentence."""
+    kept = path + ".good"
+    try:
+        cfg = load_config(path)
+        if cfg.devices or os.path.getsize(path):
+            _keep_settings(path, cfg)
+            return cfg
+        problem = "empty"
+    except (ValueError, TypeError, AttributeError, KeyError):
+        problem = "damaged"
+    aside = set_aside(path)
+    try:
+        cfg = load_config(kept) if os.path.isfile(kept) else None
+    except (ValueError, TypeError, AttributeError, KeyError):
+        cfg = None
+    if cfg is not None and cfg.devices:
+        shutil.copyfile(kept, path)
+        tell(f"Your settings file was {problem}, so the copy from the last good start is back. "
+             f"The {problem} one is kept as {os.path.basename(aside)}.")
+    else:
+        _first_settings(path)
+        tell(f"Your settings file was {problem} and there was no copy of it. Name your controllers again under Devices. "
+             f"The {problem} one is kept as {os.path.basename(aside)}.")
+    return load_config(path)
 
 
 def _find_root() -> str:
@@ -98,6 +144,7 @@ sys.path.insert(0, ROOT)
 from bindstudio.engine.descriptor import layout_from  # noqa: E402
 from bindstudio.engine.hid_reader import VELOCITYONE, HidError, Stick, enumerate_controllers, enumerate_sticks  # noqa: E402
 from bindstudio.engine.layout import Calibrator, ReportLayout, calibration_steps, relearn_steps  # noqa: E402
+from hosas.files import replacing, set_aside  # noqa: E402
 from bindstudio.engine.router import Router, load_config, routes_from_profile  # noqa: E402
 from bindstudio.engine.vjoy_out import VJoy, VJoyError  # noqa: E402
 from bindstudio.engine import editor  # noqa: E402
@@ -162,9 +209,13 @@ class Api:
     """
 
     def __init__(self, config_path: Optional[str] = None):
-        _first_settings(config_path or os.path.join(ROOT, "hosas.toml"))
+        path = config_path or os.path.join(ROOT, "hosas.toml")
+        _first_settings(path)
         self._config_path = config_path
-        self._cfg = load_config(config_path)
+        #: sentences about damaged files that were put right, shown once
+        self._notices: list = []
+        self._refit = False                 # the layout was replaced and must be made to fit
+        self._cfg = _load_settings(path, self._notices.append)
         self._layouts = {}
         for d in self._cfg.devices:
             self._layouts[d.role] = self._load_layout(d.role)
@@ -194,6 +245,7 @@ class Api:
         self._routes = []
         self._join_summary = {}
         self._window = None
+        self._started = lambda: None        # the page is up; studio.main() stops its watch on the start
         self._restart_args: list = []
         self._capture_base = None
         self._last_flips = []
@@ -211,7 +263,13 @@ class Api:
         paths = [layout_path_for(role)] + ([LAYOUT_PATH] if same_model else [])
         for path in paths:
             if os.path.isfile(path):
-                lay = ReportLayout.load(path)
+                try:
+                    lay = ReportLayout.load(path)
+                except (ValueError, TypeError, AttributeError, KeyError):
+                    aside = set_aside(path)
+                    self._notices.append(f"What {role_word(role)} was taught was damaged and is kept as {os.path.basename(aside)}. "
+                                         "If its buttons look wrong now, teach it again under Devices.")
+                    continue
                 if lay.name != SELF_DESCRIBED:
                     lay.name = f"velocityone-{role}" if same_model else f"layout-{role}"
                 return lay
@@ -228,8 +286,11 @@ class Api:
         layout = layout_from(described, SELF_DESCRIBED)
         if layout is None:
             return False
-        os.makedirs(LAYOUT_DIR, exist_ok=True)
-        layout.save(layout_path_for(role))
+        try:
+            os.makedirs(LAYOUT_DIR, exist_ok=True)
+            layout.save(layout_path_for(role))
+        except OSError:                          # a full disk: it is read again next time
+            pass
         self._layouts[role] = layout
         if self._router:
             self._router.set_layout(role, layout)
@@ -286,6 +347,8 @@ class Api:
     def _bootstrap_profiles(self) -> None:
         """First run: turn the example files into the first real profile."""
         try:
+            for name in self._store.repair():
+                self._notices.append(f'The details of the layout "{name}" were damaged and have been rebuilt from its files.')
             if not self._store.list():
                 if os.path.isfile(DEFAULT_PROFILE):
                     self._store.create(FIRST_PROFILE, "elite-dangerous", DEFAULT_PROFILE,
@@ -295,7 +358,7 @@ class Api:
             if active is not None:
                 self._use(active)
         except Exception as exc:              # keep the app usable on the example files
-            self._profile_error = f"{type(exc).__name__}: {exc}"
+            self._profile_error = _say(exc)
 
     def _use(self, profile) -> None:
         self._profile = profile
@@ -339,7 +402,7 @@ class Api:
         try:
             return self._switch(self._store.get(name))
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def profile_new(self, name: str, game: str, keep_binds: bool = True) -> dict:
         """New profile for ``game``, starting from the current profile's routing
@@ -359,7 +422,7 @@ class Api:
                     st["note"] = f"new routing-only profile — {len(filled['added'])} extra control(s) routed so the game sees every button and axis 1:1"
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def layout_fit(self) -> dict:
         """End of setup: make the layout belong to the controllers just named.
@@ -374,7 +437,6 @@ class Api:
         try:
             if self._profile is None or not self._cfg.devices:
                 return self.state()
-            import filecmp
             roles = {d.role: d for d in self._cfg.devices}
             starter = os.path.isfile(DEFAULT_PROFILE) and filecmp.cmp(DEFAULT_PROFILE, self._profile_path, shallow=False)
             if starter:
@@ -395,7 +457,7 @@ class Api:
                 self._load_routes(self._profile_path)      # the names may be new
             return {**self.state(), "ok": True}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def _adopt_starter(self, roles: dict) -> None:
         """Put our ids where the starter layout has the ids it was made with."""
@@ -410,20 +472,20 @@ class Api:
             d = roles.get(role)
             if d is not None and (d.vid or VELOCITYONE[0], d.pid or VELOCITYONE[1]) == VELOCITYONE:
                 text = re.sub(re.escape(guid), d.guid, text, flags=re.I)
-        with open(self._profile_path, "w", encoding="utf-8") as fh:
+        with replacing(self._profile_path) as fh:
             fh.write(text)
 
     def profile_clone(self, new_name: str) -> dict:
         try:
             return self._switch(self._store.clone(self._profile.name, new_name))
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def profile_rename(self, new_name: str) -> dict:
         try:
             return self._switch(self._store.rename(self._profile.name, new_name))
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def profile_delete(self) -> dict:
         """Archive (never destroy) the current profile, then switch to another."""
@@ -434,7 +496,7 @@ class Api:
             st["note"] = f"{gone} moved to {dest}"
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def profile_deploy(self) -> dict:
         """Save to game: copy the binds file where the game reads it."""
@@ -448,7 +510,7 @@ class Api:
                           + f" — in Elite pick the preset '{res['preset']}' under Options › Controls")
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def game_check(self) -> dict:
         """Everything that decides whether the game sees what the app sends:
@@ -531,7 +593,7 @@ class Api:
                 "" if (self._router and self._router.enabled) else "turn ENGINE ON before testing in the game")
             return {"ok": True, "checks": checks}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def game_presets(self) -> dict:
         """Every .binds preset in the game folder, newest first."""
@@ -544,7 +606,7 @@ class Api:
             return {"ok": True, "presets": [{"file": f, "modified": time.strftime("%H:%M", time.localtime(os.path.getmtime(os.path.join(p.deploy_to, f))))}
                                              for f in files]}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def game_analyze(self, filename: str) -> dict:
         """Read a preset the GAME wrote (you bound things in-game with each
@@ -565,7 +627,6 @@ class Api:
                 return {"error": f"{filename} not found in the game folder"}
             keep = os.path.join(PROFILES_DIR, "_from_game")
             os.makedirs(keep, exist_ok=True)
-            import shutil
             copy = os.path.join(keep, os.path.basename(src))
             shutil.copy2(src, copy)
             game = parse_binds(copy)
@@ -627,7 +688,7 @@ class Api:
                 json.dump(result, fh, indent=2)
             return result
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def profile_rebase(self, filename: str) -> dict:
         """Rebuild this profile's binds on a preset the GAME wrote (its current
@@ -638,7 +699,6 @@ class Api:
         can tell two vJoy devices apart. The result is <Preset>.<ver>.binds,
         e.g. HOSAS.4.0.binds, and becomes the profile's binds file."""
         try:
-            import shutil
             from hosas import generate
             from hosas.binds import adapt_functions, parse_binds, schema_of, split_filename, write_binds
             p = self._profile
@@ -680,7 +740,7 @@ class Api:
             st["schema"] = schema
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def apply_learned_index(self, learned: dict) -> dict:
         """Write [vjoy.elite_index] from what the game showed, regenerate binds."""
@@ -696,7 +756,7 @@ class Api:
             st["note"] = "Elite DeviceIndex mapping updated from the game's own file: " + ", ".join(f"vJoy {k} → index {v}" for k, v in sorted(mapping.items())) + ". Save to game, restart Elite."
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def profile_pull(self) -> dict:
         """Bring the game's copy (edited in-game) into this profile."""
@@ -719,7 +779,7 @@ class Api:
                           + ("" if schema_of(b)["device_index_capable"] else "; legacy-shaped file - Rebase it"))
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def pick_deploy_dir(self) -> dict:
         try:
@@ -729,7 +789,7 @@ class Api:
                 self._use(self._store.set_paths(self._profile.name, deploy_to=path))
             return self.state()
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def _limits(self, device_id: Optional[int] = None) -> dict:
         buttons = self._cfg.buttons_for(device_id) if device_id else self._cfg.vjoy_buttons
@@ -749,7 +809,7 @@ class Api:
                           if changed else "already 1:1 — nothing to change")
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def _fill_one_to_one(self, spec, role: Optional[str] = None) -> list:
         added = []
@@ -777,7 +837,7 @@ class Api:
                           if added else "every physical control already reaches vJoy")
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def set_target(self, role, kind, number, vjoy) -> dict:
         """Manual vJoy number for one control (swaps if taken)."""
@@ -792,7 +852,7 @@ class Api:
                               f"on {swapped[0]} — Elite keys changed for both: Save to game")
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def split_vjoy(self) -> dict:
         """One vJoy device per stick: RIGHT -> 1, LEFT -> 2, numbered 1:1 with
@@ -817,7 +877,7 @@ class Api:
                           + ". Now run the vJoy setup if device 2 does not exist yet, then Save to game.")
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def swap_elite_index(self) -> dict:
         """The game has the sticks the wrong way round: swap which vJoy device
@@ -841,7 +901,7 @@ class Api:
                           + ". Binds rewritten — Save to game, then restart the game.")
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def vjoy_setup(self) -> dict:
         """Configure vJoy devices 1 and 2 for two sticks via vJoyConfig.exe
@@ -849,9 +909,27 @@ class Api:
         mistakes the two for twins."""
         try:
             from bindstudio.vjoysetup import run_setup
-            return {"ok": True, **run_setup(self._cfg)}
+            was_on = bool(self._router and self._router.enabled)
+            if was_on:                          # vJoy won't change a controller that is in use
+                self._router.toggle(False)
+            try:
+                done = run_setup(self._cfg)
+            finally:
+                until = time.time() + (10 if sys.platform == "win32" else 0)
+                while True:                     # Windows takes a moment to bring them up
+                    self._rebuild_vjoys()
+                    right = not self._vjoy_error and all(d["info"] and not d["mismatch"] for d in self._vjoy_devices())
+                    if right or time.time() > until:
+                        break
+                    time.sleep(1)
+                if was_on:
+                    self._router.toggle(True)
+            if sys.platform == "win32" and not right:
+                return {"error": "vJoy did not take the change. Close Joystick Gremlin and any game, then try again. "
+                                 "If it still says this, restart Windows once."}
+            return {"ok": True, **done}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": str(exc)}
 
     def hidhide_status(self) -> dict:
         """Is HidHide installed, are we whitelisted, are the sticks hidden?"""
@@ -859,7 +937,7 @@ class Api:
             from bindstudio import hidhide
             return hidhide.status(self._cfg)
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def hidhide_setup(self) -> dict:
         """Whitelist this app in HidHide, hide the configured sticks, cloak
@@ -868,7 +946,7 @@ class Api:
             from bindstudio import hidhide
             return {"ok": True, **hidhide.run_setup(self._cfg)}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": str(exc)}
 
     def hidhide_allow(self) -> dict:
         """Let this app see controllers that are hidden already."""
@@ -902,7 +980,7 @@ class Api:
             threading.Thread(target=_go, daemon=True).start()
             return {"ok": True}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     # ------------------------------------------------------------ sharing
 
@@ -921,7 +999,7 @@ class Api:
             return {"ok": True, "path": out,
                     "note": f"saved {os.path.basename(out)} — devices matched by model (vid:pid), no serials inside"}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def package_pick(self) -> dict:
         """Choose a package and report how it fits this PC (no changes yet)."""
@@ -933,8 +1011,10 @@ class Api:
                 return {"ok": False}
             info = inspect_package(path, self._cfg)
             return {"ok": True, **info}
+        except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
+            return {"error": "This package is damaged or was made by something else."}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def package_import(self, path: str, name: str, install_layouts: bool = True) -> dict:
         try:
@@ -950,8 +1030,10 @@ class Api:
                           + (f"; NOT matched: {', '.join(m['product'] or m['package_role'] for m in res['missing'])}" if res["missing"] else "")
                           + ". Check the Bindings panel, then Save to game.")
             return st
+        except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
+            return {"error": "This package is damaged or was made by something else."}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def _pick_save(self, filename: str, types, start: Optional[str] = None) -> Optional[str]:
         if self._window is None:
@@ -970,18 +1052,22 @@ class Api:
         """Every game controller visible now, merged into the registry."""
         try:
             try:
-                seen = enumerate_controllers()
+                seen = enumerate_controllers(self._named())
             except HidError as exc:
                 return {"error": str(exc)}
             rows = self._registry.merge(seen)
             self._devices_cache = self._decorate_devices(rows)
             return {"ok": True, "devices": self._devices_cache}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
+
+    def _named(self) -> dict:
+        """The controllers that have a role: (vid, pid, serial) -> role."""
+        return {(*self._ids(d), d.serial): d.role for d in self._cfg.devices}
 
     def _decorate_devices(self, rows: list) -> list:
         from bindstudio.engine.hid_reader import is_virtual
-        by_id = {(d.vid or VELOCITYONE[0], d.pid or VELOCITYONE[1], d.serial): d.role for d in self._cfg.devices}
+        by_id = self._named()
         out = []
         for r in rows:
             if is_virtual(r.get("vid", 0), r.get("pid", 0)):     # our own vJoy devices, remembered by an older scan
@@ -1007,14 +1093,14 @@ class Api:
                 self._watcher = None
             if not on:
                 return {"ok": True, "watching": 0}
-            seen = enumerate_controllers()
+            seen = enumerate_controllers(self._named())
             from bindstudio.devices import device_key
             for c in seen:
                 c["key"] = device_key(c["vid"], c["pid"], c["serial"])
             self._watcher = Watcher().open(seen)
             return {"ok": True, "watching": len(self._watcher._devs), "errors": self._watcher.errors}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def devices_moved(self) -> dict:
         """Keys of controllers that moved since the last call (needs devices_watch(True))."""
@@ -1023,7 +1109,7 @@ class Api:
         try:
             return {"moved": self._watcher.poll()}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def role_words(self) -> dict:
         """Plain-English role ids and words per device class, for the naming screen."""
@@ -1036,7 +1122,7 @@ class Api:
             self._devices_cache = []
             return self.devices()
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def device_add(self, key: str, role: str, vjoy: Optional[int] = None) -> dict:
         """Make a registered controller a role: hosas.toml gets a [[devices]]
@@ -1048,6 +1134,8 @@ class Api:
                 return {"error": f"unknown device {key} — Scan first"}
             used = [self._cfg.vjoy_for_role(d.role) for d in self._cfg.devices]
             vjoy = int(vjoy or ((max(used) + 1) if used else 1))     # first device -> vJoy 1
+            if vjoy > 16:
+                return {"error": "vJoy stops at 16 virtual controllers, and each of your controllers uses one."}
             cfg_path = self._config_path or os.path.join(ROOT, "hosas.toml")
             # What the teach screen asks for depends on what kind of thing it is:
             # pedals have a few axes and no buttons, a button box the reverse.
@@ -1085,7 +1173,7 @@ class Api:
                           "Now Calibrate it: axes, hat, then tap its buttons in the order you want."))
             return st
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     @staticmethod
     def _caps_from_device(dev: dict) -> Optional[dict]:
@@ -1117,7 +1205,7 @@ class Api:
                     "axes": sorted(layout.axes), "buttons": sorted(layout.buttons), "hats": sorted(layout.hats),
                     "labels": _labels_for(self._cfg, role), "twin": twin and {"role": twin, "word": role_word(twin)}}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def device_photo(self, role: str) -> dict:
         import base64
@@ -1125,7 +1213,7 @@ class Api:
             raw = self._maps.photo(role)
             return {"photo": "data:image/jpeg;base64," + base64.b64encode(raw).decode() if raw else None}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def device_map_save(self, role: str, spots: list, photo: Optional[str] = None) -> dict:
         """``photo`` (a JPEG data URL) only when the picture changed too."""
@@ -1145,7 +1233,7 @@ class Api:
             self._maps.remove(role)
             return self.device_map(role)
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def device_map_copy(self, role: str, source: str) -> dict:
         """The same picture and places for a second device of the same model."""
@@ -1155,7 +1243,7 @@ class Api:
             self._maps.save(role, self._maps.get(source)["spots"], self._maps.photo(source))
             return self.device_map(role)
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def device_map_export(self, role: str) -> dict:
         try:
@@ -1225,17 +1313,24 @@ class Api:
 
     def boot(self) -> dict:
         """Open sticks, load vJoy, build the router, start the thread."""
+        self._started()
         try:
             self._open_sticks()
             for role in list(self._sticks):
                 self._read_from_device(role)
             self._load_vjoys()
+            self._mend_binds()
             self._load_routes(self._profile_path)
             self._router = Router(self._sticks, dict(self._layouts), self._vjoys, self._routes)
+            self._router.on_return = self._read_from_device
+            if self._refit:
+                self._refit = False
+                self.layout_fit()
             self._router.start()
             if self._overlay.settings["on"]:
                 self._overlay_start()
-            return self.state()
+            notices, self._notices = self._notices, []
+            return {**self.state(), "notices": notices}
         except Exception:
             return {"error": traceback.format_exc()}
 
@@ -1272,8 +1367,8 @@ class Api:
                 continue
             try:
                 stick.open()
-            except HidError as exc:
-                self._stick_errors[dev.role] = str(exc)
+            except HidError:                 # Stick.problem says why
+                pass
             self._sticks[dev.role] = stick   # kept even if closed, so it can reconnect
 
     def reconnect(self) -> dict:
@@ -1283,10 +1378,9 @@ class Api:
                 if not stick.connected:
                     try:
                         stick.open()
-                        self._stick_errors.pop(role, None)
                         self._read_from_device(role)
-                    except HidError as exc:
-                        self._stick_errors[role] = str(exc)
+                    except HidError:              # Stick.problem says why
+                        pass
             if self._vjoy_error or any(not getattr(v, "_dll", None) for v in self._vjoys.values()):
                 self._load_vjoys()
             self._vjoy_info_cache = {}
@@ -1301,6 +1395,11 @@ class Api:
             self._router.stop()
         for stick in self._sticks.values():
             stick.close()
+        path = self._config_path or os.path.join(ROOT, "hosas.toml")
+        try:
+            _keep_settings(path, load_config(path))
+        except (OSError, ValueError, TypeError, AttributeError, KeyError):
+            pass
 
     # ------------------------------------------------------------ overlay and 3D view
 
@@ -1381,12 +1480,12 @@ class Api:
                         "window": self._overlay.window(), "layout": layout, "all": everything,
                         "available": overlay_files.find_exe(ROOT) is not None}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def overlay_set(self, patch: dict) -> dict:
         with self._overlay_lock:
             was = self._overlay.running
-            self._overlay.change(patch or {})
+            self._overlay.change(patch if isinstance(patch, dict) else {})
             on = self._overlay.settings["on"]
             if on and not was:
                 self._overlay_start()
@@ -1420,7 +1519,7 @@ class Api:
             overlay_files.write_names(self._profile.folder, data)
             return self.overlay_state()
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def overlay_source(self, source: str) -> dict:
         """Where this layout's names come from: auto, elite, star-citizen or own."""
@@ -1454,6 +1553,8 @@ class Api:
 
     def _restart(self) -> None:
         import subprocess
+        from bindstudio.studio import single
+        single.release()
         self.shutdown()                      # let go of the sticks and vJoy before the new one takes them
         env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
         subprocess.Popen([sys.executable, *self._restart_args], env=env, close_fds=True)
@@ -1478,11 +1579,64 @@ class Api:
     # ------------------------------------------------------------ routing
 
     def _load_routes(self, path: str) -> None:
-        self._routes = routes_from_profile(path, self._cfg)
+        try:
+            self._routes = routes_from_profile(path, self._cfg)
+        except Exception:
+            if not self._profile or path != self._profile.routing_path:
+                raise
+            self._mend_routing(path)
+            self._routes = routes_from_profile(path, self._cfg)
         self._profile_path = path
         if self._router:
             self._router.set_routes(self._routes)
         self._summarise_join()
+
+    def _mend_routing(self, path: str) -> None:
+        """The layout's routing file is lost or damaged: the newest earlier
+        version that can be read takes its place, else the starter layout."""
+        from hosas.gremlin import parse_profile
+        name = self._profile.name
+        if os.path.isfile(path):
+            set_aside(path)
+        if self._earlier(path, [], parse_profile):
+            self._notices.append(f'The layout "{name}" was damaged. An earlier version of it is back, so check your last changes.')
+            return
+        shutil.copyfile(DEFAULT_PROFILE, path)
+        self._refit = True
+        self._notices.append(f'The layout "{name}" was damaged and had no earlier version, so its buttons start from the standard layout.')
+
+    def _earlier(self, path: str, others: list, read) -> bool:
+        """Put the newest readable earlier version of ``path`` in its place."""
+        archive, base = os.path.join(os.path.dirname(path), "archive"), os.path.basename(path)
+        saved = sorted((f for f in (os.listdir(archive) if os.path.isdir(archive) else []) if f.startswith(base + ".")), reverse=True)
+        for source in [os.path.join(archive, f) for f in saved] + [o for o in others if o and os.path.isfile(o)]:
+            try:
+                read(source)
+            except Exception:
+                continue
+            shutil.copyfile(source, path)
+            return True
+        return False
+
+    def _mend_binds(self) -> None:
+        """The same for the file with the game's bindings; the copy in the game
+        folder counts too. With no other copy the damaged file stays."""
+        from hosas.binds import parse_binds
+        p, path = self._profile, self._binds_path
+        if not p or not path or path != p.binds_path or not os.path.isfile(path):
+            return
+        try:
+            parse_binds(path)
+            return
+        except Exception:
+            pass
+        aside = set_aside(path)
+        if self._earlier(path, [p.deployed_path()], parse_binds):
+            self._notices.append(f'The bindings of "{p.name}" were damaged. An earlier version is back, so check your last changes.')
+        else:
+            os.replace(aside, path)
+            self._notices.append(f'The bindings of "{p.name}" are damaged and there is no earlier version. '
+                                 "Under Layouts, take them from the game or from another preset.")
 
     def _summarise_join(self) -> None:
         """Reuse the hosas core for the chain/gap summary shown in the header."""
@@ -1509,7 +1663,7 @@ class Api:
                 self._use(self._store.set_paths(self._profile.name, routing=path))
             return self.state()
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def load_binds(self, path: str) -> dict:
         try:
@@ -1519,7 +1673,7 @@ class Api:
             self._summarise_join()
             return self.state()
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def pick_profile(self) -> dict:
         path = self._pick("Routing table (Joystick Gremlin profile)", ("Gremlin profile (*.xml)",),
@@ -1564,8 +1718,11 @@ class Api:
         if on and self._vjoy_error:
             self._router.error = self._vjoy_error
             return self.state()
-        if on and not self._layout.axes:
-            self._router.error = "calibrate the stick layout first (nothing would be routed)"
+        if on and not self._cfg.devices:
+            self._router.error = "No controller has been named yet. Add one under Devices."
+            return self.state()
+        if on and not (self._layout.axes or self._layout.buttons):
+            self._router.error = "The app doesn't know this controller's buttons yet. Teach it under Devices."
             return self.state()
         self._router.toggle(bool(on))
         return self.state()
@@ -1573,6 +1730,7 @@ class Api:
     # ------------------------------------------------------------ calibration
 
     def calibrate_start(self, role: str) -> dict:
+        role = str(role)
         if self._router is None or role not in self._sticks:
             return {"error": f"no stick for role {role}"}
         if not self._sticks[role].connected:
@@ -1590,6 +1748,7 @@ class Api:
 
     def relearn(self, role: str, kind: str, number: int) -> dict:
         """Recalibrate one control without touching the rest of the layout."""
+        role = str(role)
         if self._router is None or role not in self._sticks:
             return {"error": f"no stick for role {role}"}
         if not self._sticks[role].connected:
@@ -1671,7 +1830,6 @@ class Api:
         os.makedirs(LAYOUT_DIR, exist_ok=True)
         path = layout_path_for(role)
         if os.path.isfile(path):
-            import shutil
             shutil.copy2(path, path + ".bak")
         live.save(path)
         if self._router:
@@ -1751,7 +1909,8 @@ class Api:
             "vjoy_error": self._vjoy_error,
             "vjoy_info": self._vjoy_info(),
             "vjoy_devices": self._vjoy_devices(),
-            "stick_errors": self._stick_errors,
+            "stick_errors": {**self._stick_errors, **{r: s.problem for r, s in list(self._sticks.items())
+                                                      if not s.connected and getattr(s, "problem", "")}},
             "layout": {
                 "axes": len(self._layout.axes), "buttons": len(self._layout.buttons),
                 "hats": len(self._layout.hats),
@@ -1855,7 +2014,6 @@ class Api:
         return generate.spec_from_model(join.build(profile, binds, self._cfg)), binds
 
     def _write(self, spec, template) -> None:
-        import shutil
         import time
         from hosas import generate
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -1937,7 +2095,7 @@ class Api:
                     "has_binds": binds is not None, "categories": names.CATEGORY_ORDER,
                     "devices": devices}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def _needs_binds(self) -> Optional[dict]:
         if not self._binds_path:
@@ -1956,7 +2114,7 @@ class Api:
             self._write(spec, template)
             return {**self.state(), "ok": True}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def set_inverted(self, role, kind, number, inverted) -> dict:
         if self._needs_binds():
@@ -1967,7 +2125,7 @@ class Api:
             self._write(spec, template)
             return {**self.state(), "ok": True}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def move_route(self, src_role, src_kind, src_number, dst_role, dst_kind, dst_number) -> dict:
         try:
@@ -1980,7 +2138,7 @@ class Api:
             self._write(spec, template)
             return {**self.state(), "ok": True}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     def route_control(self, role, kind, number, vjoy) -> dict:
         try:
@@ -1990,7 +2148,7 @@ class Api:
             self._write(spec, template)
             return {**self.state(), "ok": True}
         except Exception as exc:
-            return {"error": f"{type(exc).__name__}: {exc}"}
+            return {"error": _say(exc)}
 
     # "Press the control you want": snapshot the sticks, then report the
     # first control that changes. Runs off the router's decoded state, so it
@@ -2056,8 +2214,10 @@ class Api:
     def open_planner(self) -> dict:
         try:
             import webview
-            webview.create_window("HOSAS Bind Planner",
-                                  os.path.join(ROOT, "hosas-bind-planner.html"),
+            page = os.path.join(ROOT, "hosas-bind-planner.html")
+            if not os.path.isfile(page):
+                return {"error": "The bind planner is not part of this install."}
+            webview.create_window("HOSAS Bind Planner", self._file_url(page),
                                   width=1360, height=900)
             return {"ok": True}
         except Exception as exc:
@@ -2202,7 +2362,7 @@ def window_check(out_path: str) -> int:
                     fh.write(base64.b64decode(data.split(",", 1)[1]))
             report["ok"] = report["script_errors"] == "[]" and "Outfit" in report["fonts"]
         except Exception as exc:
-            report["error"] = f"{type(exc).__name__}: {exc}"
+            report["error"] = _say(exc)
         finally:
             with open(out_path, "w", encoding="utf-8") as fh:
                 json.dump(report, fh, indent=2)

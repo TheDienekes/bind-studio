@@ -11,9 +11,10 @@ cure is a different button count, so that is what the config carries.
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from typing import List, Optional
+
+from bindstudio import elevate
 
 AXES = "x y z rx ry rz sl0 sl1"
 
@@ -48,18 +49,7 @@ def run_setup(cfg, dry_run: bool = False) -> dict:
         return {"dry_run": True, "commands": cmds, "exe": exe}
     if exe is None:
         raise FileNotFoundError(
-            "vJoyConfig.exe not found (usually C:\\Program Files\\vJoy\\x64). "
-            "Is vJoy installed? Set VJOYCONFIG to its path if it lives elsewhere.")
-    batch = " && ".join(cmds)
-    # PowerShell elevates and waits; one UAC prompt for the whole batch. No console
-    # windows of its own (the app may run under pythonw, which has none to share).
-    ps = ("Start-Process -FilePath cmd.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
-          + "'/c " + batch.replace("'", "''") + "'")
-    proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                          capture_output=True, text=True, timeout=180,
-                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or "vJoyConfig failed")
+            "vJoy is not installed. Run the Bind Studio installer again, it adds vJoy when it is missing.")
+    elevate.run(cmds)
     return {"commands": cmds, "exe": exe,
-            "note": "vJoy devices reconfigured. Toggle the engine off and on (or Reconnect) so it "
-                    "picks the new devices up; if the game was open, restart it."}
+            "note": "The virtual controllers are set up. If the game was open, restart it."}

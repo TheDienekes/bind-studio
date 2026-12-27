@@ -24,6 +24,8 @@ import subprocess
 import sys
 from typing import Dict, List, Optional
 
+from bindstudio import elevate
+
 #: Registry keys HidHide documents for package integration.
 REG_VERSION = r"HKCR\Installer\Dependencies\NSS.Drivers.HidHide.x64"
 REG_PATH = r"HKCR\SOFTWARE\Nefarius Software Solutions e.U.\Nefarius Software Solutions e.U. HidHide"
@@ -182,12 +184,7 @@ def status(cfg, cli: Optional[str] = None) -> Dict:
 
 def _run_elevated(cmds: List[str]) -> None:
     """All of it behind one Windows permission prompt."""
-    ps = ("Start-Process -FilePath cmd.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList "
-          + "'/c " + " && ".join(cmds).replace("'", "''") + "'")
-    proc = subprocess.run(["powershell", "-NoProfile", "-Command", ps],
-                          capture_output=True, text=True, timeout=180, creationflags=NO_WINDOW)
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or "HidHideCLI failed")
+    elevate.run(cmds)
 
 
 def allow_app() -> None:
@@ -201,6 +198,8 @@ def allow_app() -> None:
     cmds = commands(cli, image, [], cloak=False, inverse=inverse, self_listed=image.lower() in _run(cli, "--app-list").lower())
     if cmds:
         _run_elevated(cmds)
+        if not inverse and image.lower() not in _run(cli, "--app-list").lower():
+            raise RuntimeError("HidHide did not take Bind Studio onto its list. Restart Windows once, then try again.")
 
 
 def for_installer(allow: bool) -> int:
@@ -244,6 +243,10 @@ def run_setup(cfg, dry_run: bool = False) -> Dict:
     self_listed = image.lower() in _run(cli, "--app-list").lower()
     cmds = commands(cli, image, paths, inverse=inverse, self_listed=self_listed)
     _run_elevated(cmds)
+    after = status(cfg, cli)
+    if after["error"] or not (after["app_listed"] and after["cloak"] and after.get("all_hidden")):
+        raise RuntimeError("HidHide did not take the change. Restart Windows once, then try again."
+                           + (f" ({after['error']})" if after["error"] else ""))
     if inverse:
         note = (f"HidHide is in inverse mode: only the programs on its list are blocked. {len(paths)} stick interface(s) hidden, cloak on"
                 + (", and this app removed from the block list" if self_listed else "")

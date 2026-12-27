@@ -21,6 +21,7 @@ except ModuleNotFoundError:  # pragma: no cover - older interpreters
     except ModuleNotFoundError:
         from . import _minitoml as tomllib  # type: ignore
 
+from .files import replacing
 from .model import DEFAULT_VJOY_ALIASES, ELITE_BUTTON_LIMIT, MAX_VJOY_AXES
 
 CONFIG_FILENAME = "hosas.toml"
@@ -291,7 +292,7 @@ def renumber_labels(path: str, role: str, kind: str, mapping: dict) -> int:
                 lines[i] = f'{m.group(1)}"{kind}.{new}"{m.group(3)}'
                 changed += 1
     if changed:
-        with open(path, "w", encoding="utf-8") as fh:
+        with replacing(path) as fh:
             fh.write("\n".join(lines))
     return changed
 
@@ -320,7 +321,7 @@ def add_labels(path: str, role: str, names: dict) -> int:
         lines += ["", f"[labels.{role.upper()}]"] + new + [""]
     else:
         lines[at + 1:at + 1] = new
-    with open(path, "w", encoding="utf-8") as fh:
+    with replacing(path) as fh:
         fh.write("\n".join(lines))
     return len(new)
 
@@ -433,7 +434,7 @@ def set_vjoy_per_stick(path: str, per_role: dict, povs_per_device: Optional[dict
             new = [f"{k} = {v}" for k, v in sorted(values.items()) if str(k) not in have]
             lines[at:at] = new
             changed += len(new)
-    with open(path, "w", encoding="utf-8") as fh:
+    with replacing(path) as fh:
         fh.write("\n".join(lines))
     return changed
 
@@ -472,6 +473,6 @@ def set_elite_index(path: str, mapping: dict) -> int:
         lines += [""] + block
     import re
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines))
-    with open(path, "w", encoding="utf-8") as fh:
+    with replacing(path) as fh:
         fh.write(text)
     return len(block)
