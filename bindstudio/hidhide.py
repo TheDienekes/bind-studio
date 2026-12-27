@@ -66,8 +66,9 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 def _run(cli: str, *args: str, timeout: float = 20) -> str:
-    proc = subprocess.run([cli, *args], capture_output=True, text=True, timeout=timeout,
-                          creationflags=NO_WINDOW)
+    # no stdin on purpose: with an open one HidHideCLI waits for more commands and never ends
+    proc = subprocess.run([cli, *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          timeout=timeout, creationflags=NO_WINDOW)
     return (proc.stdout or "") + (proc.stderr or "")
 
 
