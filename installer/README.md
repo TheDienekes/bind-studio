@@ -6,7 +6,7 @@
 |---|---|---|
 | Bind Studio | PyInstaller onedir, no Python on the target PC | always |
 | WebView2 runtime | window renderer | only if missing (old Win10) |
-| vJoy 2.1.9.1 | virtual joystick driver, silent `/S` | only if `vJoyInterface.dll` absent |
+| vJoy 2.1.9.1 | virtual joystick driver, silent `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` | only if `vJoyInterface.dll` absent |
 | HidHide 1.5.230 | device firewall, silent `/exenoui /qn /norestart` | only if its registry key absent |
 
 First launch of an installed copy seeds `%LOCALAPPDATA%\BindStudio` (examples + shared VelocityOne layout); the dev tree is untouched. Inside the app: **Set up vJoy…** and **Hide sticks from game…** finish the driver config.

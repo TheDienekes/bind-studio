@@ -134,7 +134,7 @@ begin
   if CurStep = ssPostInstall then
   begin
     if not HidHideInstalled then
-      MsgBox('HidHide did not report itself as installed. If Windows asked for a reboot, reboot and run the installer again; '
-             + 'otherwise the game will see the physical sticks as well as vJoy.', mbInformation, MB_OK);
+      SuppressibleMsgBox('HidHide did not report itself as installed. If Windows asked for a reboot, reboot and run the installer again; '
+             + 'otherwise the game will see the physical sticks as well as vJoy.', mbInformation, MB_OK, IDOK);
   end;
 end;
