@@ -28,24 +28,11 @@ def icon_path():
     return None
 
 
-def apply_icon(window) -> None:
-    """Title-bar / taskbar icon. pywebview has no API for it, but on Windows the
-    window is a WinForms Form reachable as window.native; setting its Icon works.
-    Best effort - a missing icon or a different backend changes nothing."""
-    path = icon_path()
-    if not path:
-        return
-    try:
-        import clr  # noqa: F401  (pythonnet - pywebview's Windows backend brings it)
-        from System.Drawing import Icon  # type: ignore
-        form = getattr(window, "native", None)
-        if form is not None:
-            form.Icon = Icon(path)
-    except Exception:
-        pass
-
-
-def main() -> int:
+def main(check: str = "", bring_from: str = "") -> int:
+    """``check``: ``BindStudio.exe --check-start file [folder]`` opens the same
+    window out of sight, waits for the page, writes what happened to ``file``
+    and closes. With ``folder`` it first brings everything over from there and
+    lets the app restart itself; the restarted app writes the file."""
     try:
         import webview
     except ImportError:
@@ -54,11 +41,48 @@ def main() -> int:
     from bindstudio.app import Api
 
     api = Api()
+    if check:
+        api._overlay.settings["on"] = False
     window = webview.create_window(
         "Bind Studio", UI_PATH, js_api=api, width=1280, height=860, min_size=(820, 600),
+        **({"x": -6000, "y": 0, "focus": False} if check else {}),
     )
     api._window = window
     window.events.closed += api.shutdown
-    window.events.shown += lambda: apply_icon(window)
-    webview.start()
+    # The icon goes through start(), which sets it on the window's own thread.
+    # Never touch window.native from an event: those run on another thread, and
+    # setting a property there holds Python's lock while it waits for a window
+    # that is waiting for the same lock. That froze the app at random.
+    webview.start(*([_check, (window, api, check, bring_from)] if check else []), icon=icon_path())
     return 0
+
+
+def _check(window, api, out: str, bring_from: str) -> None:
+    import json
+    import time
+    began = time.time()
+    report = {"ok": False}
+    try:
+        report["loaded"] = window.events.loaded.wait(15)
+        while time.time() - began < 20 and not window.evaluate_js("!!(window.A && A.S) || (typeof A !== 'undefined' && !!A.S)"):
+            time.sleep(.1)
+        report["seconds"] = round(time.time() - began, 1)
+        state = api.state()
+        report.update(roles=state["roles"], layout=(state["profile_info"] or {}).get("name"), layouts=len(state["profiles"]),
+                      setup_shown=window.evaluate_js("!document.getElementById('setup').classList.contains('hidden')"))
+        report["ok"] = bool(report["loaded"]) and report["seconds"] < 20
+        if bring_from:
+            api._pick_folder = lambda *_a, **_k: bring_from
+            api._restart_args = ["--check-start", out]
+            window.evaluate_js("bringOver(); 1")
+            time.sleep(15)                    # the restart ends this process long before
+            report.update(ok=False, error="it did not restart")
+    except Exception as exc:
+        report["error"] = f"{type(exc).__name__}: {exc}"
+    with open(out, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=1)
+    window.destroy()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

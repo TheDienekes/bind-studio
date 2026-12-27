@@ -138,7 +138,7 @@ DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 #: which id is which hand in DEFAULT_PROFILE
 STARTER_DEVICES = os.path.join(ROOT, "examples", "devices.json")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.1.3"
+APP_VERSION = "1.1.4"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -194,6 +194,7 @@ class Api:
         self._routes = []
         self._join_summary = {}
         self._window = None
+        self._restart_args: list = []
         self._capture_base = None
         self._last_flips = []
         self._lock = threading.Lock()
@@ -1455,7 +1456,7 @@ class Api:
         import subprocess
         self.shutdown()                      # let go of the sticks and vJoy before the new one takes them
         env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
-        subprocess.Popen([sys.executable], env=env, close_fds=True)
+        subprocess.Popen([sys.executable, *self._restart_args], env=env, close_fds=True)
         os._exit(0)
 
     def save_picture(self, data_url: str) -> dict:
@@ -2037,9 +2038,8 @@ class Api:
         engine - both windows edit the same profiles and see the same sticks."""
         try:
             import webview
-            from bindstudio.studio import UI_PATH as STUDIO_UI, apply_icon
-            w = webview.create_window("Bind Studio", self._file_url(STUDIO_UI), js_api=self, width=1280, height=860, min_size=(820, 600))
-            w.events.shown += lambda: apply_icon(w)
+            from bindstudio.studio import UI_PATH as STUDIO_UI
+            webview.create_window("Bind Studio", self._file_url(STUDIO_UI), js_api=self, width=1280, height=860, min_size=(820, 600))
             return {"ok": True}
         except Exception as exc:
             return {"error": str(exc)}
@@ -2048,9 +2048,7 @@ class Api:
         """Open the technical console in a second window (from Studio)."""
         try:
             import webview
-            from bindstudio.studio import apply_icon
-            w = webview.create_window("Bind Studio console", self._file_url(UI_PATH), js_api=self, width=1240, height=860, min_size=(900, 600))
-            w.events.shown += lambda: apply_icon(w)
+            webview.create_window("Bind Studio console", self._file_url(UI_PATH), js_api=self, width=1240, height=860, min_size=(900, 600))
             return {"ok": True}
         except Exception as exc:
             return {"error": str(exc)}
@@ -2229,6 +2227,9 @@ def main(argv=None) -> int:
         return self_check(args[args.index("--check") + 1] if len(args) > args.index("--check") + 1 else None)
     if "--check-setup" in args:
         return setup_check(args[args.index("--check-setup") + 1])
+    if "--check-start" in args:
+        from bindstudio.studio import main as studio_main
+        return studio_main(*args[args.index("--check-start") + 1:][:2])
     if "--check-window" in args:
         return window_check(args[args.index("--check-window") + 1])
     studio = ("--studio" in args) or (getattr(sys, "frozen", False) and "--console" not in args)
@@ -2240,14 +2241,10 @@ def main(argv=None) -> int:
     window = webview.create_window(
         "Bind Studio console", UI_PATH, js_api=api, width=1240, height=860, min_size=(900, 600),
     )
-    try:
-        from bindstudio.studio import apply_icon
-        window.events.shown += lambda: apply_icon(window)
-    except Exception:
-        pass
+    from bindstudio.studio import icon_path
     api._window = window
     window.events.closed += api.shutdown
-    webview.start()
+    webview.start(icon=icon_path())
     return 0
 
 
