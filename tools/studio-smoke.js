@@ -1,0 +1,180 @@
+/* Headless walk through the guided flow + the app shell against the mock (jsdom).
+   Usage: node tools/studio-smoke.js <preview.html>   (build it with tools/studio-preview.py <out> --full)
+   Not a unit test of the engine - a check that every screen renders, every
+   button is wired, and no script error hides behind a blank page. */
+const fs = require("fs");
+let jsdom;
+for (const p of [process.env.JSDOM, "jsdom", "/tmp/node_modules/jsdom"].filter(Boolean)) { try { jsdom = require(p); break; } catch (e) {} }
+if (!jsdom) { console.log("jsdom not found: run  npm install jsdom  in this folder (tools\\) first"); process.exit(2); }
+const { JSDOM, VirtualConsole } = jsdom;
+
+const file = process.argv[2];
+const html = fs.readFileSync(file, "utf8");
+const errors = [];
+const vc = new VirtualConsole();
+vc.on("jsdomError", e => { if (!/Could not load|Not implemented|css/i.test(String(e.message || e))) errors.push("jsdomError: " + (e.message || e)); });
+vc.on("error", (...a) => { if (!/WebGL/.test(a.join(" "))) errors.push("console.error: " + a.join(" ")); });   // jsdom has no graphics
+const dom = new JSDOM(html, { runScripts: "dangerously", pretendToBeVisual: true, virtualConsole: vc, url: "https://preview.local/" });
+const { window } = dom;
+const doc = window.document;
+const $ = id => doc.getElementById(id);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const text = el => (el ? el.textContent.replace(/\s+/g, " ").trim() : "");
+let fails = 0;
+function check(cond, what) { if (cond) console.log("  ok   " + what); else { fails++; console.log("  FAIL " + what); } }
+function step() { return +[...doc.querySelectorAll("#setup .screen")].find(s => s.classList.contains("on")).dataset.step; }
+async function click(id) { const el = typeof id === "string" ? $(id) : id; if (!el) throw new Error("no element " + id); el.click(); await sleep(150); }
+function mockBtn(label) { return [...doc.querySelectorAll("button")].find(b => b.textContent === label); }
+async function wiggle(label, ms = 500) { const b = mockBtn(label); b.dispatchEvent(new window.MouseEvent("mousedown")); await sleep(ms); b.dispatchEvent(new window.MouseEvent("mouseup")); await sleep(150); }
+const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.classList.contains("on")).id;
+
+(async () => {
+  await sleep(600);
+  console.log("screen 1 — found");
+  check(!$("setup").classList.contains("hidden") && step() === 1, "opens on setup step 1 (fresh PC)");
+  check(doc.querySelectorAll("#s1-list .dev").length === 2, "lists the 2 plugged-in controllers");
+  const devs = (await window.pywebview.api.devices()).devices;
+  devs.forEach(d => { d.was = d.present; d.present = false; }); await click("s1-scan"); await sleep(200);
+  check(!!$("s1-allow"), "hidden controllers: offers to let the app see them");
+  await click("s1-allow"); await sleep(300);
+  check(doc.querySelectorAll("#s1-list .dev").length === 2 && !$("s1-allow"), "and finds them after that");
+  check(!$("s1-next").disabled, "Continue enabled");
+  await wiggle("wiggle A");
+  await click("s1-next");
+
+  console.log("screen 2 — name");
+  check(step() === 2, "on step 2");
+  check(/left hand/.test(text($("s2-h"))), "asks for the left hand first");
+  check($("s2-yes").disabled, "That's it disabled until something moves");
+  await wiggle("wiggle B", 500);
+  check(!$("s2-yes").disabled, "That's it enabled after B moved");
+  await click("s2-yes"); await sleep(300);
+  check(/right hand/.test(text($("s2-h"))), "now asks for the right hand");
+  await wiggle("wiggle A", 500);
+  await click("s2-yes"); await sleep(300);
+  check(/All named/.test(text($("s2-h"))), "both named");
+  await click("s2-next");
+
+  console.log("screen 3 — teach");
+  check(step() === 3, "on step 3");
+  await sleep(400);
+  check(doc.querySelectorAll("#s3-list .card").length === 2, "one card per device");
+  const teach = [...doc.querySelectorAll("#s3-list button")].filter(b => b.textContent === "Teach");
+  check(teach.length === 2, "two Teach buttons");
+  await click(teach[0]); await sleep(400);
+  check(/Hands off/.test(text(doc.querySelector("#s3-list .prompt"))), "calibration prompt shows");
+  await click(mockBtn("cal ▶▶")); await sleep(500);
+  const teach2 = [...doc.querySelectorAll("#s3-list button")].filter(b => b.textContent === "Teach");
+  check(teach2.length === 1, "first device taught");
+  await click(teach2[0]); await sleep(300); await click(mockBtn("cal ▶▶")); await sleep(500);
+  check(!$("s3-next").disabled, "Continue enabled once both taught");
+  await click("s3-next");
+
+  console.log("screen 4 — game");
+  check(step() === 4, "on step 4");
+  await click(doc.querySelector("#s4-tiles .tile"));
+  check(!$("s4-next").disabled, "Continue enabled after picking Elite");
+  await click("s4-next"); await sleep(400);
+
+  console.log("screen 5 — start from");
+  check(step() === 5, "on step 5");
+  check(/Elite Dangerous/.test(text($("s5-lead"))), "lead names the game");
+  check(!$("s5-next").disabled, "Continue enabled (keep what I have)");
+  await click("s5-next"); await sleep(2500);
+
+  console.log("screen 6 — make it work");
+  check(step() === 6, "on step 6");
+  const states = [...doc.querySelectorAll("#s6-checks .tick")].map(t => t.className.replace("tick", "").trim());
+  check(states.length === 4 && states.every(s => s === "ok"), "all four checks tick: " + states.join(","));
+  await click("s6-next");
+
+  console.log("screen 7 — done");
+  check(step() === 7, "on step 7");
+  await click("s7-home"); await sleep(600);
+
+  console.log("app shell — home");
+  check(!$("shell").classList.contains("hidden") && $("setup").classList.contains("hidden"), "shell shown, setup hidden");
+  check(viewOn() === "v-home", "home view on");
+  check(doc.querySelectorAll("#c-dev .tick.ok").length === 2, "devices card: 2 green ticks");
+  check(/Saved to the game/.test(text($("c-lay"))), "layout card says saved");
+  check(doc.querySelectorAll("#c-game .tick.bad").length === 0, "game card has no red");
+  check(!doc.querySelector(".msg"), "no stale 'waiting' note");
+
+  console.log("devices view + device page + inspector");
+  await click(doc.querySelector('.navbtn[data-view="devices"]')); await sleep(200);
+  check(viewOn() === "v-devices", "devices view on");
+  check(doc.querySelectorAll("#devrows .dev").length === 2, "two device rows");
+  await click(doc.querySelector("#devrows .dev")); await sleep(300);
+  check(!!$("devbody") && doc.querySelector("#devrows .devitem.open"), "device row expands in place");
+  check(doc.querySelectorAll('#dp-controls [data-kind="axis"]').length === 8, "8 axis meters");
+  check(doc.querySelectorAll('#dp-controls [data-kind="button"]').length === 24, "24 buttons");
+  await wiggle("wiggle B", 300);
+  await click(doc.querySelector('#dp-controls [data-kind="axis"]')); await sleep(200);
+  check(!$("insp").classList.contains("hidden") && /stick left\/right/.test(text($("insp-title"))), "inspector shows the axis: " + text($("insp-title")));
+  check($("insp-does").querySelector("select"), "inspector has a function picker");
+  check($("insp-halves").querySelectorAll("select").length === 2, "inspector has push +/− pickers");
+  await click(doc.querySelector('#dp-controls [data-kind="button"]')); await sleep(200);
+  check(/left cluster|Button 1/.test(text($("insp-title"))), "inspector shows the button: " + text($("insp-title")));
+  await click(doc.querySelector("#devrows .devitem.open .dev")); await sleep(200);
+  check(!$("devbody"), "clicking the row again collapses it");
+
+  console.log("layout view");
+  await click(doc.querySelector('.navbtn[data-view="layout"]')); await sleep(300);
+  check(viewOn() === "v-layout", "layout view on");
+  check(doc.querySelectorAll("#lay-tabs .tab").length === 3, "tabs: all + 2 devices");
+  const rowsAll = doc.querySelectorAll("#edit tr:not(.grp)").length;
+  await click(doc.querySelectorAll("#lay-tabs .tab")[1]); await sleep(200);
+  const rowsOne = doc.querySelectorAll("#edit tr:not(.grp)").length;
+  check(rowsOne > 0 && rowsOne < rowsAll, `device tab filters rows: ${rowsOne} of ${rowsAll}`);
+  $("lay-search").value = "twist"; $("lay-search").dispatchEvent(new window.Event("input")); await sleep(200);
+  check(doc.querySelectorAll("#edit tr:not(.grp) td.ctl2").length === 3, "search narrows to the twist axis + its two ends: " + [...doc.querySelectorAll("#edit tr:not(.grp) td.ctl2")].map(t => t.textContent.trim().slice(0, 40)).join(" | "));
+  $("lay-search").value = ""; $("lay-search").dispatchEvent(new window.Event("input")); await sleep(200);
+  const firstSel = doc.querySelector("#edit select");
+  firstSel.value = "HeadLookYawAxis"; firstSel.dispatchEvent(new window.Event("change")); await sleep(500);
+  await click(doc.querySelector('.navbtn[data-view="home"]')); await sleep(300);
+  check(/differs/.test(text($("c-lay"))), "editing makes the layout card notice the game copy differs");
+
+  console.log("game view");
+  await click(doc.querySelector('.navbtn[data-view="game"]')); await sleep(300);
+  check(viewOn() === "v-game", "game view on");
+  check(/Elite Dangerous/.test(text($("g-title"))), "game title");
+  check(/This layout's files/.test(text($("g-kv"))) && /keeps its settings/.test(text($("g-kv"))), "plain-English file rows");
+  check(!/Routing table/.test(text($("v-game"))), "no 'routing table' jargon");
+  await click("f-check"); await sleep(300);
+  check(doc.querySelectorAll("#f-checks .tick.ok").length === 4, "advanced: check rows render");
+
+  console.log("details view");
+  await click(doc.querySelector('.navbtn[data-view="details"]')); await sleep(400);
+  check(viewOn() === "v-details", "details view on");
+  check(doc.querySelectorAll("#vout .vdev").length === 2, "virtual controllers: two blocks");
+  check(/allowed to see/.test(text($("hh-text"))), "hiding section explains state");
+
+  console.log("overlay view");
+  await click(doc.querySelector('.navbtn[data-view="overlay"]')); await sleep(300);
+  check(viewOn() === "v-overlay" && $("ov-on").getAttribute("aria-checked") === "false", "overlay view on, overlay off");
+  check(doc.querySelectorAll("#ov-fit .ovp").length === 2 && /Boost/.test(text($("ov-fit"))), "live preview shows both controllers");
+  await click("ov-on"); check($("ov-on").getAttribute("aria-checked") === "true", "switches on");
+  await click("ov-lock"); await sleep(600); check(/Lock in place/.test(text($("ov-lock"))), "unlock to move");
+  $("ov-scale").value = "1.5"; $("ov-scale").dispatchEvent(new window.Event("input")); await sleep(300);
+  check(text($("ov-scale-v")) === "150%", "size slider");
+  await click(doc.querySelector('#v-overlay [data-flag="minor"]')); check(doc.querySelector('#v-overlay [data-flag="minor"]').getAttribute("aria-checked") === "false", "second jobs off");
+  window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  window.HTMLDialogElement.prototype.close = function (v) { this.returnValue = v; this.open = false; this.dispatchEvent(new window.Event("close")); };
+  await click(doc.querySelectorAll("#ov-fit .ovc")[0]); $("namer-rows").querySelector("input").value = "Pew pew"; $("namer").close("ok"); await sleep(300);
+  check(/Pew pew/.test(text(doc.querySelectorAll("#ov-fit .ovc")[0])), "a name typed by hand shows");
+
+  console.log("3D view");
+  await click(doc.querySelector('.navbtn[data-view="three"]')); await sleep(300);
+  check(viewOn() === "v-three" && /can't show 3D/.test(text($("three-msg"))), "no graphics here, so it says so instead of breaking");
+
+  console.log("theme + set up again");
+  $("theme").value = "dark"; $("theme").dispatchEvent(new window.Event("change"));
+  check(doc.documentElement.getAttribute("data-theme") === "dark", "dark theme stamps the root");
+  $("theme").value = "system"; $("theme").dispatchEvent(new window.Event("change"));
+  check(!doc.documentElement.hasAttribute("data-theme"), "system theme clears it");
+  await click("nav-setup"); await sleep(300);
+  check(!$("setup").classList.contains("hidden") && step() === 1, "Set up again re-enters at step 1");
+
+  console.log("\n" + (fails ? `${fails} FAILED` : "all ok") + (errors.length ? "\nscript errors:\n  " + errors.join("\n  ") : "\nno script errors"));
+  process.exit(fails || errors.length ? 1 : 0);
+})().catch(e => { console.log("CRASH", e.stack || e); console.log(errors.join("\n")); process.exit(2); });

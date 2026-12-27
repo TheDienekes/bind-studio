@@ -1,0 +1,68 @@
+<p align="center"><img src="assets/icon-256.png" width="128" alt="Bindy, the Bind Studio joystick"></p>
+<h1 align="center">Bind Studio</h1>
+<p align="center">Every button, where you want it.</p>
+
+Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and button boxes. It learns your controllers, feeds them to the game as one tidy virtual controller each, and shows you what every button does.
+
+![The 3D view](docs/3d-view.png)
+
+## What it does
+
+- **Setup that walks you through it.** Plug in, wiggle, name, done.
+- **Overlay.** Your button names on top of the game, lighting up as you press. Change the size, colours, transparency and place.
+- **3D view.** A model of your stick with every name on it. It moves when yours does. (Turtle Beach VelocityOne Flightstick so far.)
+- **Layouts.** One per game or ship. Copy, rename, share as a file.
+- **Elite Dangerous.** Change binds in the app and save them to the game.
+- **Star Citizen.** Reads your binds to name every button. It never writes to the game's files.
+
+![The overlay page](docs/overlay.png)
+
+## Install
+
+Run `BindStudio-Setup-1.0.0.exe`. It brings everything along and leaves alone what you already have:
+
+- [vJoy](https://github.com/jshafer817/vJoy), the virtual controller the game sees
+- [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice
+- Microsoft's WebView2, which draws the window
+
+Windows may warn that the installer is from an unknown publisher, because it isn't signed. Your layouts live in `%LOCALAPPDATA%\BindStudio` and stay there if you uninstall.
+
+## The overlay
+
+| Key | What happens |
+|---|---|
+| Scroll Lock | hide or show |
+| Shift + Scroll Lock | unlock it so you can drag it, or lock it again |
+
+It is an ordinary see-through window. It doesn't touch the game's files, memory or input. The game has to run in borderless or windowed mode. Star Citizen only writes down binds you changed, so a control still on the game's default can be blank: click it in Bind Studio and type a name.
+
+## Build it yourself
+
+You need Windows 10 or 11, Python 3.11 or newer and [Inno Setup 6](https://jrsoftware.org/isdl.php).
+
+```
+pip install -r requirements.txt
+build-overlay.cmd                 the overlay window (uses the C# compiler in Windows)
+python -m bindstudio.studio       run from source
+python run_tests.py               the tests
+build-installer.cmd               one installer in dist\
+```
+
+The 3D view is in `viewer3d/`. After a change there: `npm install`, then `npm run build`.
+
+| Folder | What's in it |
+|---|---|
+| `bindstudio/` | the app: engine, devices, layouts, overlay, Star Citizen reader |
+| `bindstudio/studio/` | the window (one HTML page) |
+| `overlay/` | the overlay window (C#) |
+| `viewer3d/` | the 3D stick (three.js) |
+| `hosas/` | reads and writes Joystick Gremlin profiles and Elite binds |
+| `installer/` | the installer |
+
+More detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+
+## Licence
+
+[MIT](LICENSE). The other people's work it uses is listed in [installer/THIRD-PARTY.txt](installer/THIRD-PARTY.txt).
+
+Bind Studio is a fan-made tool. It isn't connected to Turtle Beach, Cloud Imperium Games or Frontier Developments.

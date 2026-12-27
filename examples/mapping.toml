@@ -1,0 +1,325 @@
+# HOSAS mapping - single source of truth.
+# Edit here, then run:
+#   hosas generate --mapping mapping.toml \
+#       --gremlin-out profile.xml --binds-out HOSAS.3.0.binds \
+#       --binds <existing .binds to use as the template>
+#
+# device is the role from hosas.toml (LEFT/RIGHT) or a raw Gremlin GUID.
+# input is the physical number on that stick; vjoy is the virtual one.
+
+[vjoy]
+device_id = 1
+
+[[axis]]
+device = "RIGHT"
+input = 1
+vjoy = 1
+  [[axis.bind]]
+  function = "RollAxis"
+  inverted = false
+  deadzone = "0.00000000"
+
+[[axis]]
+device = "RIGHT"
+input = 2
+vjoy = 2
+  [[axis.bind]]
+  function = "PitchAxis"
+  inverted = true
+  deadzone = "0.00000000"
+
+[[axis]]
+device = "RIGHT"
+input = 3
+vjoy = 3
+  [[axis.bind]]
+  function = "YawAxis"
+  inverted = false
+  deadzone = "0.00000000"
+
+[[axis]]
+device = "LEFT"
+input = 1
+vjoy = 4
+  [[axis.bind]]
+  function = "LateralThrust"
+  inverted = false
+  deadzone = "0.00000000"
+
+[[axis]]
+device = "LEFT"
+input = 2
+vjoy = 5
+  [[axis.bind]]
+  function = "AheadThrust"
+  inverted = true
+  deadzone = "0.00000000"
+
+[[axis]]
+device = "LEFT"
+input = 3
+vjoy = 6
+  [[axis.bind]]
+  function = "VerticalThrust"
+  inverted = false
+  deadzone = "0.00000000"
+
+[[axis]]
+device = "RIGHT"
+input = 6
+vjoy = 7
+
+[[axis]]
+device = "LEFT"
+input = 6
+vjoy = 8
+
+[[button]]
+device = "RIGHT"
+input = 1
+vjoy = 1
+  [[button.bind]]
+  function = "ShipSpotLightToggle"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 2
+vjoy = 2
+  [[button.bind]]
+  function = "UIFocus"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 3
+vjoy = 3
+  [[button.bind]]
+  function = "UI_Select"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 4
+vjoy = 4
+  [[button.bind]]
+  function = "CycleNextPanel"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 5
+vjoy = 5
+  [[button.bind]]
+  function = "EjectAllCargo"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 6
+vjoy = 6
+  [[button.bind]]
+  function = "DeployHeatSink"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 7
+vjoy = 7
+  [[button.bind]]
+  function = "FireChaffLauncher"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 8
+vjoy = 8
+  [[button.bind]]
+  function = "LandingGearToggle"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 15
+vjoy = 9
+  [[button.bind]]
+  function = "UseShieldCell"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 16
+vjoy = 10
+  [[button.bind]]
+  function = "ToggleCargoScoop"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 17
+vjoy = 11
+  [[button.bind]]
+  function = "GalaxyMapOpen"
+  slot = "Primary"
+
+[[button]]
+device = "RIGHT"
+input = 18
+vjoy = 12
+  [[button.bind]]
+  function = "PrimaryFire"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 1
+vjoy = 13
+  [[button.bind]]
+  function = "FocusLeftPanel"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 2
+vjoy = 14
+  [[button.bind]]
+  function = "FocusRightPanel"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 3
+vjoy = 15
+  [[button.bind]]
+  function = "FocusRadarPanel"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 4
+vjoy = 16
+  [[button.bind]]
+  function = "ToggleFlightAssist"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 5
+vjoy = 17
+  [[button.bind]]
+  function = "HyperSuperCombination"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 6
+vjoy = 18
+  [[button.bind]]
+  function = "Supercruise"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 7
+vjoy = 19
+  [[button.bind]]
+  function = "Hyperspace"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 8
+vjoy = 20
+  [[button.bind]]
+  function = "FocusCommsPanel"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 15
+vjoy = 21
+  [[button.bind]]
+  function = "DeployHardpointToggle"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 16
+vjoy = 22
+  [[button.bind]]
+  function = "CycleFireGroupNext"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 17
+vjoy = 23
+  [[button.bind]]
+  function = "UseBoostJuice"
+  slot = "Primary"
+
+[[button]]
+device = "LEFT"
+input = 18
+vjoy = 24
+  [[button.bind]]
+  function = "SecondaryFire"
+  slot = "Primary"
+
+[[hat]]
+device = "RIGHT"
+input = 1
+vjoy = 1
+  [[hat.bind]]
+  direction = "Up"
+  function = "IncreaseEnginesPower"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Right"
+  function = "IncreaseWeaponsPower"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Down"
+  function = "ResetPowerDistribution"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Left"
+  function = "IncreaseSystemsPower"
+  slot = "Primary"
+
+[[hat]]
+device = "LEFT"
+input = 1
+vjoy = 2
+  [[hat.bind]]
+  direction = "Up"
+  function = "SelectTarget"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Up"
+  function = "UI_Up"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Right"
+  function = "SelectHighestThreat"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Right"
+  function = "UI_Right"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Down"
+  function = "CycleNextHostileTarget"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Down"
+  function = "UI_Down"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Left"
+  function = "CycleNextSubsystem"
+  slot = "Primary"
+  [[hat.bind]]
+  direction = "Left"
+  function = "UI_Left"
+  slot = "Primary"

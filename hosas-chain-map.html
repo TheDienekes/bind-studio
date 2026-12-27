@@ -1,0 +1,690 @@
+<title>HOSAS Chain Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+/* ---------------------------------------------------------------------
+   Two identical sticks are the whole problem, so stick identity carries
+   the colour: ice for LEFT, amber for RIGHT, everywhere on the page.
+   --------------------------------------------------------------------- */
+:root {
+  --ground:   #F1F2F4;
+  --surface:  #FFFFFF;
+  --raised:   #E7E9EC;
+  --ink:      #17181B;
+  --ink-soft: #55585E;
+  --ink-faint:#8A8E96;
+  --line:     #D6D9DE;
+  --line-soft:#E4E6EA;
+
+  --left:     #16788A;
+  --left-dim: #16788A24;
+  --right:    #B85907;
+  --right-dim:#B8590720;
+
+  --crit:     #B3271C;
+  --crit-bg:  #B3271C18;
+  --warn:     #8A6314;
+  --warn-bg:  #8A631418;
+  --note:     #4A5460;
+  --note-bg:  #4A546014;
+
+  --focus:    #B85907;
+
+  --f-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --r: 3px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground:   #131110;
+    --surface:  #1B1917;
+    --raised:   #232019;
+    --ink:      #EDEAE4;
+    --ink-soft: #A6A199;
+    --ink-faint:#726D65;
+    --line:     #332E27;
+    --line-soft:#262220;
+
+    --left:     #5FD3E6;
+    --left-dim: #5FD3E61F;
+    --right:    #FF9A3C;
+    --right-dim:#FF9A3C1F;
+
+    --crit:     #F0705F;
+    --crit-bg:  #F0705F1C;
+    --warn:     #E0A83C;
+    --warn-bg:  #E0A83C18;
+    --note:     #9AA3AD;
+    --note-bg:  #9AA3AD14;
+
+    --focus:    #FF9A3C;
+  }
+}
+
+:root[data-theme="dark"] {
+  --ground:   #131110;
+  --surface:  #1B1917;
+  --raised:   #232019;
+  --ink:      #EDEAE4;
+  --ink-soft: #A6A199;
+  --ink-faint:#726D65;
+  --line:     #332E27;
+  --line-soft:#262220;
+
+  --left:     #5FD3E6;
+  --left-dim: #5FD3E61F;
+  --right:    #FF9A3C;
+  --right-dim:#FF9A3C1F;
+
+  --crit:     #F0705F;
+  --crit-bg:  #F0705F1C;
+  --warn:     #E0A83C;
+  --warn-bg:  #E0A83C18;
+  --note:     #9AA3AD;
+  --note-bg:  #9AA3AD14;
+
+  --focus:    #FF9A3C;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  background: var(--ground);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 20px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* --- masthead ------------------------------------------------------- */
+
+.masthead { display: flex; flex-direction: column; gap: 10px; }
+
+.eyebrow {
+  font-family: var(--f-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+h1 {
+  font-family: var(--f-display);
+  font-size: clamp(26px, 4.4vw, 38px);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.standfirst {
+  margin: 0;
+  max-width: 62ch;
+  color: var(--ink-soft);
+}
+
+.standfirst code {
+  font-family: var(--f-mono);
+  font-size: 0.88em;
+  background: var(--raised);
+  padding: 1px 5px;
+  border-radius: var(--r);
+}
+
+/* --- readout strip -------------------------------------------------- */
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.readout > div {
+  flex: 1 1 128px;
+  padding: 12px 16px;
+  border-right: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.readout > div:last-child { border-right: 0; }
+
+.readout dt {
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin: 0;
+}
+
+.readout dd {
+  margin: 0;
+  font-family: var(--f-mono);
+  font-size: 22px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.readout .flag-ok { color: var(--ink); }
+.readout .flag-warn { color: var(--warn); }
+.readout .flag-crit { color: var(--crit); }
+
+/* --- tabs ----------------------------------------------------------- */
+
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+
+.tab {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 9px 15px;
+  font-family: var(--f-display);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+.tab:hover { color: var(--ink-soft); }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--right); }
+
+/* --- controls ------------------------------------------------------- */
+
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+.search {
+  flex: 1 1 300px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 0 12px;
+}
+.search:focus-within { border-color: var(--focus); }
+
+.search svg { flex: none; color: var(--ink-faint); }
+
+.search input {
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 14px;
+  padding: 9px 0;
+  min-width: 0;
+}
+.search input::placeholder { color: var(--ink-faint); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.chip {
+  appearance: none;
+  font-family: var(--f-mono);
+  font-size: 12px;
+  padding: 6px 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-soft);
+  border-radius: var(--r);
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--ink-faint); color: var(--ink); }
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--ground);
+}
+.chip[data-side="LEFT"][aria-pressed="true"] {
+  background: var(--left); border-color: var(--left); color: var(--surface);
+}
+.chip[data-side="RIGHT"][aria-pressed="true"] {
+  background: var(--right); border-color: var(--right); color: var(--surface);
+}
+
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* --- the chain list ------------------------------------------------- */
+
+.chains {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.chain-head {
+  display: grid;
+  grid-template-columns: 1fr 26px 190px 26px 1fr;
+  gap: 0 10px;
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.chain-head span:nth-child(2), .chain-head span:nth-child(4) { visibility: hidden; }
+
+.chain {
+  display: grid;
+  grid-template-columns: 1fr 26px 190px 26px 1fr;
+  gap: 0 10px;
+  align-items: center;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 3px solid transparent;
+}
+.chain:last-child { border-bottom: 0; }
+.chain[data-side="LEFT"]  { border-left-color: var(--left); }
+.chain[data-side="RIGHT"] { border-left-color: var(--right); }
+.chain:hover { background: var(--raised); }
+
+/* the wire between stages, in the stick's own colour */
+.wire { height: 1px; position: relative; }
+.chain[data-side="LEFT"]  .wire { background: var(--left); }
+.chain[data-side="RIGHT"] .wire { background: var(--right); }
+.wire::after {
+  content: "";
+  position: absolute;
+  right: -1px; top: -2.5px;
+  border-left: 5px solid currentColor;
+  border-top: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+}
+.chain[data-side="LEFT"]  .wire::after { color: var(--left); }
+.chain[data-side="RIGHT"] .wire::after { color: var(--right); }
+
+.stage-a { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+
+.side {
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+}
+.chain[data-side="LEFT"]  .side { color: var(--left); }
+.chain[data-side="RIGHT"] .side { color: var(--right); }
+
+.control { font-size: 14px; }
+.control .num {
+  font-family: var(--f-mono);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.control .lbl { color: var(--ink-soft); }
+
+.stage-b {
+  font-family: var(--f-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.stage-b .vj { font-weight: 500; }
+.stage-b .key { color: var(--ink-faint); font-size: 12px; }
+
+.stage-c { font-size: 14px; min-width: 0; }
+.stage-c .fn { font-weight: 500; word-break: break-word; }
+
+.unbound { color: var(--ink-faint); font-style: italic; font-size: 13px; }
+.chain.is-unbound .stage-a, .chain.is-unbound .stage-b { opacity: 0.62; }
+.chain.is-unbound .wire { opacity: 0.34; }
+
+.empty-state {
+  padding: 30px 16px;
+  text-align: center;
+  color: var(--ink-faint);
+  font-size: 14px;
+}
+
+.count-line {
+  font-family: var(--f-mono);
+  font-size: 12px;
+  color: var(--ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- checks panel --------------------------------------------------- */
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.panel > h2 {
+  margin: 0;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--raised);
+  font-family: var(--f-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.issue {
+  display: grid;
+  grid-template-columns: 78px 1fr;
+  gap: 0 14px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line-soft);
+  align-items: start;
+}
+.issue:last-child { border-bottom: 0; }
+
+.sev {
+  font-family: var(--f-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 3px 0;
+  border-radius: var(--r);
+}
+.sev.error   { color: var(--crit); background: var(--crit-bg); }
+.sev.warning { color: var(--warn); background: var(--warn-bg); }
+.sev.info    { color: var(--note); background: var(--note-bg); }
+
+.issue-body { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.issue-code {
+  font-family: var(--f-mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+  letter-spacing: 0.02em;
+}
+.issue-msg { font-size: 14px; }
+.issue-detail { font-size: 13px; color: var(--ink-soft); max-width: 68ch; }
+
+.verdict {
+  padding: 14px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+.verdict b { font-family: var(--f-mono); font-weight: 600; }
+
+footer {
+  color: var(--ink-faint);
+  font-size: 13px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  max-width: 72ch;
+}
+footer code {
+  font-family: var(--f-mono);
+  font-size: 0.9em;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 760px) {
+  .chain-head { display: none; }
+  .chain {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 13px 14px;
+  }
+  .wire { display: none; }
+  .stage-b { flex-direction: row; gap: 10px; align-items: baseline; }
+  .stage-c::before {
+    content: "→ ";
+    color: var(--ink-faint);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <div class="eyebrow">Joystick Gremlin &nbsp;·&nbsp; vJoy &nbsp;·&nbsp; Elite Dangerous</div>
+    <h1>HOSAS Chain Map</h1>
+    <p class="standfirst">
+      Two identical VelocityOne Flightsticks routed through one vJoy device.
+      Neither config file knows the whole chain — Elite only sees
+      <code>Joy_12</code>, Gremlin only knows that physical button 18 goes to
+      virtual 12. This is both files joined. Left stick is ice, right stick is
+      amber, throughout.
+    </p>
+  </header>
+
+  <dl class="readout" id="readout"></dl>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-chains" aria-selected="true" aria-controls="view-chains">Chain map</button>
+    <button class="tab" role="tab" id="tab-checks" aria-selected="false" aria-controls="view-checks">Checks</button>
+  </div>
+
+  <section id="view-chains" role="tabpanel" aria-labelledby="tab-chains" style="display:flex;flex-direction:column;gap:14px">
+
+    <div class="controls">
+      <label class="search">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M10.6 10.6 14 14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+        </svg>
+        <input id="q" type="search" autocomplete="off"
+               placeholder="What do I press to deploy hardpoints?  ·  left trigger  ·  Joy_12">
+      </label>
+      <div class="chips" id="chips">
+        <button class="chip" data-filter="all" aria-pressed="true">All</button>
+        <button class="chip" data-filter="LEFT" data-side="LEFT" aria-pressed="false">Left stick</button>
+        <button class="chip" data-filter="RIGHT" data-side="RIGHT" aria-pressed="false">Right stick</button>
+        <button class="chip" data-filter="axis" aria-pressed="false">Axes</button>
+        <button class="chip" data-filter="button" aria-pressed="false">Buttons</button>
+        <button class="chip" data-filter="hat" aria-pressed="false">Hats</button>
+        <button class="chip" data-filter="unbound" aria-pressed="false">Unbound only</button>
+      </div>
+    </div>
+
+    <div class="count-line" id="count"></div>
+
+    <div class="chains">
+      <div class="chain-head">
+        <span>Physical control</span><span>·</span><span>vJoy input</span><span>·</span><span>Elite function</span>
+      </div>
+      <div id="rows"></div>
+    </div>
+
+  </section>
+
+  <section id="view-checks" role="tabpanel" aria-labelledby="tab-checks" hidden
+           style="display:flex;flex-direction:column;gap:14px">
+    <div class="panel">
+      <h2>Validation</h2>
+      <div class="verdict" id="verdict"></div>
+      <div id="issues"></div>
+    </div>
+  </section>
+
+  <footer>
+    Generated from <code>HOSAS-EliteDangerous.xml</code> and
+    <code>FlightStick-Dual.binds</code>. This page is a snapshot — the tool
+    itself reads your live files. Re-run
+    <code>python hosas.py show</code> after editing either one, and
+    <code>python hosas.py diff</code> whenever a vJoy number moves.
+  </footer>
+
+</div>
+
+<script>
+const ROWS = [["RIGHT","axis",1,"stick left/right","vJoy 1","axis",1,"Joy_XAxis",["RollAxisRaw"],["Roll"]],["LEFT","axis",1,"stick left/right","vJoy 2","axis",1,"Joy_XAxis",["LateralThrustRaw"],["Lateral thrust (left/right)"]],["RIGHT","axis",2,"stick fwd/back","vJoy 1","axis",2,"Joy_YAxis",["PitchAxisRaw"],["Pitch"]],["LEFT","axis",2,"stick fwd/back","vJoy 2","axis",2,"Joy_YAxis",["AheadThrust"],["Forward/back thrust"]],["RIGHT","axis",3,"stick twist","vJoy 1","axis",3,"Joy_ZAxis",["YawAxisRaw"],["Yaw"]],["LEFT","axis",3,"stick twist","vJoy 2","axis",3,"Joy_ZAxis",["VerticalThrustRaw"],["Vertical thrust (up/down)"]],["RIGHT","axis",4,"thumb X","vJoy 1","axis",4,"Joy_RXAxis",[],[]],["LEFT","axis",4,"thumb X","vJoy 2","axis",4,"Joy_RXAxis",[],[]],["RIGHT","axis",5,"thumb Y","vJoy 1","axis",5,"Joy_RYAxis",[],[]],["LEFT","axis",5,"thumb Y","vJoy 2","axis",5,"Joy_RYAxis",[],[]],["RIGHT","axis",6,"lever right","vJoy 1","axis",6,"Joy_RZAxis",[],[]],["LEFT","axis",6,"lever left","vJoy 2","axis",6,"Joy_RZAxis",[],[]],["RIGHT","axis",7,"trim wheel","vJoy 1","axis",7,"Joy_UAxis",[],[]],["LEFT","axis",7,"trim wheel","vJoy 2","axis",7,"Joy_UAxis",[],[]],["RIGHT","axis",8,"lever left","vJoy 1","axis",8,"Joy_VAxis",[],[]],["LEFT","axis",8,"lever right","vJoy 2","axis",8,"Joy_VAxis",[],[]],["RIGHT","button",1,"A · left cluster","vJoy 1","button",1,"Joy_1",["ShipSpotLightToggle"],["Lights"]],["LEFT","button",5,"A · right cluster","vJoy 2","button",1,"Joy_1",["FocusLeftPanel"],["Left panel (navigation)"]],["RIGHT","button",2,"B · left cluster","vJoy 1","button",2,"Joy_2",["UIFocus"],["UI focus (hold)"]],["LEFT","button",6,"B · right cluster","vJoy 2","button",2,"Joy_2",["FocusRightPanel"],["Right panel (ship)"]],["RIGHT","button",3,"X · left cluster","vJoy 1","button",3,"Joy_3",["UI_Select"],["Menu select"]],["LEFT","button",7,"X · right cluster","vJoy 2","button",3,"Joy_3",["FocusRadarPanel"],["Radar panel (role)"]],["RIGHT","button",4,"Y · left cluster","vJoy 1","button",4,"Joy_4",["CycleNextPanel"],["Next panel tab"]],["LEFT","button",8,"Y · right cluster","vJoy 2","button",4,"Joy_4",["ToggleFlightAssist"],["Flight assist"]],["RIGHT","button",5,"A · right cluster","vJoy 1","button",5,"Joy_5",["EjectAllCargo"],["Eject all cargo"]],["LEFT","button",1,"A · left cluster","vJoy 2","button",5,"Joy_5",["HyperSuperCombination"],["Frame shift drive (jump)"]],["RIGHT","button",6,"B · right cluster","vJoy 1","button",6,"Joy_6",["DeployHeatSink"],["Heat sink"]],["LEFT","button",2,"B · left cluster","vJoy 2","button",6,"Joy_6",["Supercruise"],["Supercruise"]],["RIGHT","button",7,"X · right cluster","vJoy 1","button",7,"Joy_7",["FireChaffLauncher"],["Chaff"]],["LEFT","button",3,"X · left cluster","vJoy 2","button",7,"Joy_7",["Hyperspace"],["Hyperspace jump"]],["RIGHT","button",8,"Y · right cluster","vJoy 1","button",8,"Joy_8",["LandingGearToggle"],["Landing gear"]],["LEFT","button",4,"Y · left cluster","vJoy 2","button",8,"Joy_8",["FocusCommsPanel"],["Comms panel"]],["RIGHT","button",15,"trigger (confirm)","vJoy 1","button",15,"Joy_15",["UseShieldCell"],["Shield cell bank"]],["LEFT","button",15,"trigger (confirm)","vJoy 2","button",15,"Joy_15",["DeployHardpointToggle"],["Hardpoints"]],["RIGHT","button",16,"microswitch (confirm)","vJoy 1","button",16,"Joy_16",["ToggleCargoScoop"],["Cargo scoop"]],["LEFT","button",13,"microswitch (confirm)","vJoy 2","button",16,"Joy_16",["CycleFireGroupNext"],["Next fire group"]],["RIGHT","button",17,"microswitch 2 (confirm)","vJoy 1","button",17,"Joy_17",["GalaxyMapOpen"],["Galaxy map"]],["LEFT","button",14,"microswitch 2 (confirm)","vJoy 2","button",17,"Joy_17",["UseBoostJuice"],["Boost"]],["RIGHT","button",18,"lever detent (confirm)","vJoy 1","button",18,"Joy_18",["PrimaryFire"],["Primary fire"]],["LEFT","button",17,"lever detent (confirm)","vJoy 2","button",18,"Joy_18",["SecondaryFire"],["Secondary fire"]],["RIGHT","hat",1,"8-way hat","vJoy 1","hat",1,"Joy_POV1Up",["IncreaseEnginesPower"],["Pips → engines"]],["RIGHT","hat",1,"8-way hat","vJoy 1","hat",1,"Joy_POV1Right",["IncreaseWeaponsPower"],["Pips → weapons"]],["RIGHT","hat",1,"8-way hat","vJoy 1","hat",1,"Joy_POV1Down",["ResetPowerDistribution"],["Balance pips"]],["RIGHT","hat",1,"8-way hat","vJoy 1","hat",1,"Joy_POV1Left",["IncreaseSystemsPower"],["Pips → systems"]],["LEFT","hat",1,"8-way hat","vJoy 2","hat",1,"Joy_POV1Up",["SelectTarget","UI_Up"],["Target ahead","Menu up"]],["LEFT","hat",1,"8-way hat","vJoy 2","hat",1,"Joy_POV1Right",["SelectHighestThreat","UI_Right"],["Highest threat","Menu right"]],["LEFT","hat",1,"8-way hat","vJoy 2","hat",1,"Joy_POV1Down",["CycleNextHostileTarget","UI_Down"],["Next hostile","Menu down"]],["LEFT","hat",1,"8-way hat","vJoy 2","hat",1,"Joy_POV1Left",["CycleNextSubsystem","UI_Left"],["Next subsystem","Menu left"]]];
+
+const ISSUES = [["error","DUP_FUNCTION","function <MouseGUI> appears more than once in the binds file","Elite reads one of them; which one is not defined."],["info","WASTED_INPUT","LEFT axis 4 (thumb X) → Rx (4) is bound to nothing in Elite",""],["info","WASTED_INPUT","LEFT axis 5 (thumb Y) → Ry (5) is bound to nothing in Elite",""],["info","WASTED_INPUT","LEFT axis 6 (lever left) → Rz (6) is bound to nothing in Elite",""],["info","WASTED_INPUT","LEFT axis 7 (trim wheel) → Slider (7) is bound to nothing in Elite",""],["info","WASTED_INPUT","LEFT axis 8 (lever right) → Dial (8) is bound to nothing in Elite",""],["info","WASTED_INPUT","RIGHT axis 4 (thumb X) → Rx (4) is bound to nothing in Elite",""],["info","WASTED_INPUT","RIGHT axis 5 (thumb Y) → Ry (5) is bound to nothing in Elite",""],["info","WASTED_INPUT","RIGHT axis 6 (lever right) → Rz (6) is bound to nothing in Elite",""],["info","WASTED_INPUT","RIGHT axis 7 (trim wheel) → Slider (7) is bound to nothing in Elite",""],["info","WASTED_INPUT","RIGHT axis 8 (lever left) → Dial (8) is bound to nothing in Elite",""]];
+
+const STATS = {"chains":38,"wasted":10,"dead":0,"mappings":42,"binds":42};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+
+/* --- readout -------------------------------------------------------- */
+
+const errors = ISSUES.filter(i => i[0] === "error").length;
+const warnings = ISSUES.filter(i => i[0] === "warning").length;
+
+$("readout").innerHTML = [
+  ["Complete chains", STATS.chains, "ok"],
+  ["Mapped, unbound", STATS.wasted, STATS.wasted ? "warn" : "ok"],
+  ["Dead binds", STATS.dead, STATS.dead ? "crit" : "ok"],
+  ["Errors", errors, errors ? "crit" : "ok"],
+  ["Warnings", warnings, warnings ? "warn" : "ok"],
+].map(([label, value, flag]) =>
+  `<div><dt>${label}</dt><dd class="flag-${flag}">${value}</dd></div>`
+).join("");
+
+/* --- chain rows ----------------------------------------------------- */
+
+/* Splits DeployHardpointToggle into words so plain-English questions match. */
+const words = (s) => s.replace(/(?<=[a-z0-9])(?=[A-Z])/g, " ");
+const STOP = new Set(["what","whats","is","my","the","a","to","do","i","press",
+  "for","bound","binding","on","of","does","which","and","stick","with"]);
+
+const haystack = (r) => [
+  r[0], r[1], r[2], r[3], r[4], r[7], ...r[8], ...r[8].map(words), ...(r[9] || [])
+].join(" ").toLowerCase();
+
+const HAY = ROWS.map(haystack);
+
+function matches(term, hay) {
+  if (hay.includes(term)) return true;
+  if (term.endsWith("s") && hay.includes(term.slice(0, -1))) return true;
+  return false;
+}
+
+let filter = "all";
+let query = "";
+
+function render() {
+  const raw = query.toLowerCase().split(/\s+/).map(t => t.replace(/[?.,'"]/g, "")).filter(Boolean);
+  let terms = raw.filter(t => !STOP.has(t));
+  if (!terms.length) terms = raw;
+
+  const html = [];
+  let shown = 0;
+
+  ROWS.forEach((r, i) => {
+    const [side, type, num, label, vjoy, , , key, fns, nice] = r;
+    const kindWord = ({axis:"Axis", button:"Btn", hat:"Hat"})[type] || type;
+    if (filter === "LEFT" || filter === "RIGHT") { if (side !== filter) return; }
+    else if (filter === "unbound") { if (fns.length) return; }
+    else if (filter !== "all") { if (type !== filter) return; }
+    if (terms.length && !terms.every(t => matches(t, HAY[i]))) return;
+
+    shown++;
+    const fnCell = fns.length
+      ? fns.map((f, k) => `<span class="fn" title="${esc(f)}">${esc((nice && nice[k]) || f)}</span>`).join(", ")
+      : `<span class="unbound">not bound in Elite</span>`;
+
+    html.push(
+      `<div class="chain${fns.length ? "" : " is-unbound"}" data-side="${side}">
+        <div class="stage-a">
+          <span class="side">${side}</span>
+          <span class="control"><span class="num">${kindWord} ${num}</span>${label ? ` <span class="lbl">· ${esc(label)}</span>` : ""}</span>
+        </div>
+        <div class="wire"></div>
+        <div class="stage-b">
+          <span class="key">${esc(key)}</span>${vjoy ? `<span class="vj">${esc(vjoy)}</span>` : ""}
+        </div>
+        <div class="wire"></div>
+        <div class="stage-c">${fnCell}</div>
+      </div>`
+    );
+  });
+
+  $("rows").innerHTML = html.length
+    ? html.join("")
+    : `<div class="empty-state">Nothing matches that. Try a function name, a control, or a vJoy key like <code>Joy_12</code>.</div>`;
+
+  $("count").textContent = shown === ROWS.length
+    ? `${ROWS.length} chains`
+    : `${shown} of ${ROWS.length} chains`;
+}
+
+$("q").addEventListener("input", (e) => { query = e.target.value; render(); });
+
+$("chips").addEventListener("click", (e) => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  filter = chip.dataset.filter;
+  [...$("chips").children].forEach(c =>
+    c.setAttribute("aria-pressed", String(c === chip)));
+  render();
+});
+
+render();
+
+/* --- checks --------------------------------------------------------- */
+
+$("verdict").innerHTML =
+  `<span><b>${STATS.mappings}</b> Gremlin mappings</span>` +
+  `<span><b>${STATS.binds}</b> Elite vJoy bindings</span>` +
+  `<span><b>${errors}</b> errors</span>` +
+  `<span><b>${warnings}</b> warnings</span>` +
+  `<span><b>${ISSUES.length - errors - warnings}</b> notes</span>`;
+
+$("issues").innerHTML = ISSUES.map(([sev, code, msg, detail]) =>
+  `<div class="issue">
+    <span class="sev ${sev}">${sev === "info" ? "note" : sev}</span>
+    <div class="issue-body">
+      <span class="issue-code">${esc(code)}</span>
+      <span class="issue-msg">${esc(msg)}</span>
+      ${detail ? `<span class="issue-detail">${esc(detail)}</span>` : ""}
+    </div>
+  </div>`
+).join("");
+
+/* --- tabs ----------------------------------------------------------- */
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => {
+      const on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      $(t.getAttribute("aria-controls")).hidden = !on;
+    });
+  });
+});
+</script>

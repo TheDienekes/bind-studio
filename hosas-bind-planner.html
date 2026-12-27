@@ -1,0 +1,778 @@
+<title>HOSAS Bind Planner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+
+<style>
+:root {
+  --ground:#F1F2F4; --surface:#FFFFFF; --raised:#E7E9EC; --sunk:#DCDFE3;
+  --ink:#17181B; --ink-soft:#54575D; --ink-faint:#868A92;
+  --line:#D4D7DC; --line-soft:#E3E5E9;
+  --left:#16788A; --left-soft:#16788A1F;
+  --right:#B85907; --right-soft:#B8590720;
+  --crit:#B3271C; --crit-bg:#B3271C16;
+  --warn:#8A6314; --warn-bg:#8A631416;
+  --ok:#1F6B4E;   --ok-bg:#1F6B4E14;
+  --note:#4A5460; --note-bg:#4A546012;
+  --focus:#B85907;
+  --f-display:"Chakra Petch","Segoe UI",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:3px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ground:#131110; --surface:#1B1917; --raised:#232019; --sunk:#0F0D0C;
+    --ink:#EDEAE4; --ink-soft:#A8A39B; --ink-faint:#787269;
+    --line:#332E27; --line-soft:#262220;
+    --left:#5FD3E6; --left-soft:#5FD3E61A;
+    --right:#FF9A3C; --right-soft:#FF9A3C1A;
+    --crit:#F0705F; --crit-bg:#F0705F1A;
+    --warn:#E0A83C; --warn-bg:#E0A83C16;
+    --ok:#5FC08D;   --ok-bg:#5FC08D16;
+    --note:#9AA3AD; --note-bg:#9AA3AD12;
+    --focus:#FF9A3C;
+  }
+}
+:root[data-theme="dark"] {
+  --ground:#131110; --surface:#1B1917; --raised:#232019; --sunk:#0F0D0C;
+  --ink:#EDEAE4; --ink-soft:#A8A39B; --ink-faint:#787269;
+  --line:#332E27; --line-soft:#262220;
+  --left:#5FD3E6; --left-soft:#5FD3E61A;
+  --right:#FF9A3C; --right-soft:#FF9A3C1A;
+  --crit:#F0705F; --crit-bg:#F0705F1A;
+  --warn:#E0A83C; --warn-bg:#E0A83C16;
+  --ok:#5FC08D;   --ok-bg:#5FC08D16;
+  --note:#9AA3AD; --note-bg:#9AA3AD12;
+  --focus:#FF9A3C;
+}
+
+* { box-sizing:border-box; }
+body { background:var(--ground); color:var(--ink); font-family:var(--f-body);
+       font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+.wrap { max-width:1320px; margin:0 auto; padding:24px 20px 64px;
+        display:flex; flex-direction:column; gap:18px; }
+
+/* header ------------------------------------------------------------- */
+.top { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,340px);
+       gap:24px; align-items:end; }
+@media (max-width:860px){ .top { grid-template-columns:1fr; align-items:start; } }
+.eyebrow { font-family:var(--f-display); font-size:11px; font-weight:600;
+           letter-spacing:.16em; text-transform:uppercase; color:var(--ink-faint); }
+h1 { font-family:var(--f-display); font-size:clamp(25px,4vw,36px); font-weight:700;
+     margin:6px 0 8px; line-height:1.05; letter-spacing:-.01em; }
+.standfirst { margin:0; max-width:60ch; color:var(--ink-soft); }
+
+.key { border:1px solid var(--line); border-radius:var(--r); background:var(--surface);
+       padding:12px 14px; display:flex; flex-direction:column; gap:7px; }
+.key h2 { margin:0 0 1px; font-family:var(--f-display); font-size:10px; font-weight:600;
+          letter-spacing:.13em; text-transform:uppercase; color:var(--ink-faint); }
+.key div { display:flex; align-items:center; gap:9px; font-size:13px; color:var(--ink-soft); }
+.swatch { width:15px; height:15px; border-radius:2px; flex:none; }
+.sw-bound { background:var(--ink-soft); }
+.sw-free  { background:transparent; border:2px solid var(--ink-soft); }
+.sw-unrouted { background:transparent; border:1.5px dashed var(--ink-faint); }
+
+/* budget ------------------------------------------------------------- */
+.budget { display:flex; flex-wrap:wrap; border:1px solid var(--line);
+          border-radius:var(--r); background:var(--surface); overflow:hidden; }
+.budget > div { flex:1 1 152px; padding:11px 15px; border-right:1px solid var(--line-soft);
+                display:flex; flex-direction:column; gap:1px; }
+.budget > div:last-child { border-right:0; }
+.budget dt { margin:0; font-family:var(--f-display); font-size:10px; font-weight:600;
+             letter-spacing:.12em; text-transform:uppercase; color:var(--ink-faint); }
+.budget dd { margin:0; font-family:var(--f-mono); font-size:21px; font-weight:500;
+             font-variant-numeric:tabular-nums; line-height:1.2; }
+.budget .sub { font-size:11.5px; color:var(--ink-faint); }
+.full { color:var(--crit); } .some { color:var(--ok); }
+
+/* callout ------------------------------------------------------------ */
+.callout { padding:14px 17px; border:1px solid var(--line); border-left:3px solid var(--crit);
+           border-radius:var(--r); background:var(--surface); }
+.callout h3 { margin:0 0 4px; font-family:var(--f-display); font-size:15px; font-weight:600; }
+.callout p { margin:0; font-size:14px; color:var(--ink-soft); max-width:96ch; }
+.callout p + p { margin-top:7px; }
+code { font-family:var(--f-mono); font-size:.88em; background:var(--raised);
+       padding:1px 5px; border-radius:var(--r); color:var(--ink); }
+
+/* panels ------------------------------------------------------------- */
+.panel { border:1px solid var(--line); border-radius:var(--r);
+         background:var(--surface); overflow:hidden; }
+.panel > header { padding:10px 15px; border-bottom:1px solid var(--line);
+                  background:var(--raised); display:flex; flex-wrap:wrap;
+                  gap:8px 14px; align-items:center; justify-content:space-between; }
+.panel > header h2 { margin:0; font-family:var(--f-display); font-size:11px;
+                     font-weight:600; letter-spacing:.13em; text-transform:uppercase;
+                     color:var(--ink-faint); }
+
+/* sticks — now full width, so the diagram is actually readable -------- */
+.sticks { display:grid; grid-template-columns:1fr 1fr; }
+@media (max-width:900px){ .sticks { grid-template-columns:1fr; } }
+.stickbox { padding:16px 18px 14px; border-right:1px solid var(--line-soft); }
+.stickbox:last-child { border-right:0; }
+.stickbox > h3 { margin:0 0 10px; font-family:var(--f-display); font-size:13px;
+                 font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+.stickbox[data-side="LEFT"]  > h3 { color:var(--left); }
+.stickbox[data-side="RIGHT"] > h3 { color:var(--right); }
+svg.diagram { width:100%; height:auto; display:block; }
+
+.hot { cursor:pointer; }
+.hot .shape { stroke-width:1.5; }
+.hot:hover .shape { stroke-width:3; }
+.hot:focus-visible .shape { stroke-width:3; }
+.hot .cap { font-family:var(--f-mono); font-size:9px; pointer-events:none; user-select:none; }
+.hot.sel .shape, .hot.live .shape { stroke-width:3.4; }
+
+/* the unplaced buttons, as a quiet strip rather than 12 boxes of noise */
+.tray { margin-top:12px; padding-top:11px; border-top:1px dashed var(--line); }
+.tray h4 { margin:0 0 7px; font-size:11.5px; font-weight:500; color:var(--ink-faint); }
+.traychips { display:flex; flex-wrap:wrap; gap:4px; }
+.tchip { font-family:var(--f-mono); font-size:11px; padding:3px 8px; border-radius:var(--r);
+         border:1.5px dashed var(--line); background:none; color:var(--ink-faint); cursor:pointer; }
+.tchip:hover { border-color:var(--ink-faint); color:var(--ink); }
+.tchip.free { border-style:solid; }
+.stickbox[data-side="LEFT"]  .tchip.free { border-color:var(--left); color:var(--left); }
+.stickbox[data-side="RIGHT"] .tchip.free { border-color:var(--right); color:var(--right); }
+.tchip.sel { outline:2px solid var(--focus); outline-offset:1px; }
+
+/* detail — always says something useful ------------------------------ */
+.detail { border-top:1px solid var(--line); padding:14px 18px;
+          display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; }
+@media (max-width:860px){ .detail { grid-template-columns:1fr; gap:12px; } }
+.detail .who { font-family:var(--f-display); font-size:13px; font-weight:600;
+               letter-spacing:.05em; text-transform:uppercase; display:block; margin-bottom:5px; }
+.detail[data-side="LEFT"]  .who { color:var(--left); }
+.detail[data-side="RIGHT"] .who { color:var(--right); }
+.detail .chain { font-family:var(--f-mono); font-size:13px; display:block; margin:5px 0; }
+.detail .hint { font-size:13.5px; color:var(--ink-soft); max-width:62ch; display:block; }
+.detail .aside { border-left:1px solid var(--line-soft); padding-left:20px; }
+@media (max-width:860px){ .detail .aside { border-left:0; padding-left:0;
+                          border-top:1px solid var(--line-soft); padding-top:12px; } }
+.pill { display:inline-block; font-family:var(--f-display); font-size:10px; font-weight:700;
+        letter-spacing:.09em; text-transform:uppercase; padding:2px 7px; border-radius:var(--r); }
+.pill.bound { color:var(--ok); background:var(--ok-bg); }
+.pill.free  { color:var(--warn); background:var(--warn-bg); }
+.pill.unrouted { color:var(--note); background:var(--note-bg); }
+
+/* plan --------------------------------------------------------------- */
+.plan { display:grid; grid-template-columns:repeat(auto-fill,minmax(310px,1fr)); }
+.step { display:grid; grid-template-columns:26px 1fr; gap:0 11px; padding:11px 15px;
+        border-right:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft);
+        cursor:pointer; align-items:baseline; }
+.step:hover { background:var(--raised); }
+.step.sel { background:var(--raised); box-shadow:inset 3px 0 0 var(--focus); }
+.step .n { font-family:var(--f-mono); font-size:12px; color:var(--ink-faint);
+           font-variant-numeric:tabular-nums; }
+.step .nm { font-size:14px; font-weight:500; }
+.step .to { display:block; font-family:var(--f-mono); font-size:12px; margin-top:2px; }
+.step[data-side="LEFT"]  .to { color:var(--left); }
+.step[data-side="RIGHT"] .to { color:var(--right); }
+.step .note { display:block; font-size:12px; color:var(--ink-faint); margin-top:3px; }
+
+/* function list ------------------------------------------------------ */
+.chips { display:flex; flex-wrap:wrap; gap:4px; }
+.chip { font-family:var(--f-mono); font-size:11.5px; padding:4px 10px;
+        border:1px solid var(--line); background:var(--surface);
+        color:var(--ink-soft); border-radius:var(--r); cursor:pointer; }
+.chip:hover { border-color:var(--ink-faint); color:var(--ink); }
+.chip[aria-pressed="true"] { background:var(--ink); border-color:var(--ink); color:var(--ground); }
+
+.fngrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); }
+.fncat { border-right:1px solid var(--line-soft); border-bottom:1px solid var(--line-soft); }
+.catrow { padding:7px 15px; background:var(--sunk);
+          font-family:var(--f-display); font-size:10px; font-weight:600;
+          letter-spacing:.13em; text-transform:uppercase; color:var(--ink-faint);
+          display:flex; justify-content:space-between; }
+.fn { display:flex; gap:9px; align-items:baseline; padding:8px 15px;
+      border-top:1px solid var(--line-soft); cursor:pointer; }
+.fn:hover { background:var(--raised); }
+.fn.sel { background:var(--raised); box-shadow:inset 3px 0 0 var(--focus); }
+.fn .state { flex:none; width:12px; font-family:var(--f-mono); font-size:13px; }
+.fn.done .state { color:var(--ok); } .fn.todo .state { color:var(--warn); }
+.fn .name { font-size:14px; } .fn.done .name { color:var(--ink-soft); }
+.fn .why { display:block; font-size:12px; color:var(--ink-faint); }
+.fn .where { margin-left:auto; font-family:var(--f-mono); font-size:11px;
+             color:var(--ink-faint); text-align:right; flex:none; padding-left:8px; }
+
+.btn { font-family:var(--f-display); font-size:11px; font-weight:600; letter-spacing:.08em;
+       text-transform:uppercase; padding:7px 13px; border:1px solid var(--line);
+       background:var(--surface); color:var(--ink); border-radius:var(--r); cursor:pointer; }
+.btn:hover { border-color:var(--focus); }
+.btn[aria-pressed="true"] { background:var(--focus); border-color:var(--focus); color:var(--surface); }
+.livestatus { font-family:var(--f-mono); font-size:11.5px; color:var(--ink-faint); }
+
+:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+footer { color:var(--ink-faint); font-size:13px; border-top:1px solid var(--line);
+         padding-top:15px; max-width:84ch; }
+@media (prefers-reduced-motion: reduce){ *{transition:none!important;animation:none!important} }
+</style>
+
+<div class="wrap">
+
+<div class="top">
+  <div>
+    <div class="eyebrow">VelocityOne × 2 &nbsp;·&nbsp; vJoy &nbsp;·&nbsp; Elite Dangerous</div>
+    <h1>HOSAS Bind Planner</h1>
+    <p class="standfirst">Every physical control on both sticks, shown by what it can still take.
+      Hover to read one, click to work on it. Or click a function to light up every control
+      that could hold it.</p>
+  </div>
+  <div class="key">
+    <h2>Reading the diagram</h2>
+    <div><i class="swatch sw-bound"></i>filled — reaches a game function</div>
+    <div><i class="swatch sw-free"></i>hollow — routed to vJoy, no Elite bind yet</div>
+    <div><i class="swatch sw-unrouted"></i>dashed — Gremlin never touches it</div>
+    <div style="color:var(--ink-faint)"><span style="width:15px;text-align:center">?</span>physical position unconfirmed</div>
+  </div>
+</div>
+
+<dl class="budget" id="budget"></dl>
+<div class="callout" id="gap"></div>
+
+<section class="panel">
+  <header>
+    <h2>The sticks</h2>
+    <div style="display:flex;gap:9px;align-items:center">
+      <button class="btn" id="live" aria-pressed="false">Live input</button>
+      <span class="livestatus" id="livestatus">off — turn on and squeeze a control to identify it</span>
+    </div>
+  </header>
+  <div class="sticks" id="sticks"></div>
+  <div class="detail" id="detail"></div>
+</section>
+
+<section class="panel">
+  <header>
+    <h2 id="plan-h2">Suggested next binds</h2>
+    <span class="livestatus" id="planleft"></span>
+  </header>
+  <div class="plan" id="plan"></div>
+</section>
+
+<section class="panel">
+  <header>
+    <h2>Essential functions</h2>
+    <div class="chips" id="fnchips">
+      <button class="chip" data-f="todo" aria-pressed="true">Unbound</button>
+      <button class="chip" data-f="done" aria-pressed="false">Bound</button>
+      <button class="chip" data-f="all" aria-pressed="false">All</button>
+    </div>
+  </header>
+  <div class="fngrid" id="fnlist"></div>
+</section>
+
+<footer>
+  Snapshot of <code>HOSAS-EliteDangerous.xml</code> + <code>FlightStick-Dual.binds</code>.
+  Button positions come from the VelocityOne panel legend; the four marked <b>?</b> are placed by
+  inference, not documentation — turn on <b>Live input</b> and squeeze each one to settle it, then
+  correct the names in <code>hosas.toml</code>.
+</footer>
+
+</div>
+
+<script>
+const ROUTED = {"RIGHT.axis.1":["axis",1,[["","RollAxisRaw"]],1],"LEFT.axis.1":["axis",1,[["","LateralThrustRaw"]],2],"RIGHT.axis.2":["axis",2,[["","PitchAxisRaw"]],1],"LEFT.axis.2":["axis",2,[["","AheadThrust"]],2],"RIGHT.axis.3":["axis",3,[["","YawAxisRaw"]],1],"LEFT.axis.3":["axis",3,[["","VerticalThrustRaw"]],2],"RIGHT.axis.4":["axis",4,[],1],"LEFT.axis.4":["axis",4,[],2],"RIGHT.axis.5":["axis",5,[],1],"LEFT.axis.5":["axis",5,[],2],"RIGHT.axis.6":["axis",6,[],1],"LEFT.axis.6":["axis",6,[],2],"RIGHT.axis.7":["axis",7,[],1],"LEFT.axis.7":["axis",7,[],2],"RIGHT.axis.8":["axis",8,[],1],"LEFT.axis.8":["axis",8,[],2],"RIGHT.button.1":["button",1,[["","ShipSpotLightToggle"]],1],"LEFT.button.5":["button",1,[["","FocusLeftPanel"]],2],"RIGHT.button.2":["button",2,[["","UIFocus"]],1],"LEFT.button.6":["button",2,[["","FocusRightPanel"]],2],"RIGHT.button.3":["button",3,[["","UI_Select"]],1],"LEFT.button.7":["button",3,[["","FocusRadarPanel"]],2],"RIGHT.button.4":["button",4,[["","CycleNextPanel"]],1],"LEFT.button.8":["button",4,[["","ToggleFlightAssist"]],2],"RIGHT.button.5":["button",5,[["","EjectAllCargo"]],1],"LEFT.button.1":["button",5,[["","HyperSuperCombination"]],2],"RIGHT.button.6":["button",6,[["","DeployHeatSink"]],1],"LEFT.button.2":["button",6,[["","Supercruise"]],2],"RIGHT.button.7":["button",7,[["","FireChaffLauncher"]],1],"LEFT.button.3":["button",7,[["","Hyperspace"]],2],"RIGHT.button.8":["button",8,[["","LandingGearToggle"]],1],"LEFT.button.4":["button",8,[["","FocusCommsPanel"]],2],"RIGHT.button.15":["button",15,[["","UseShieldCell"]],1],"LEFT.button.15":["button",15,[["","DeployHardpointToggle"]],2],"RIGHT.button.16":["button",16,[["","ToggleCargoScoop"]],1],"LEFT.button.13":["button",16,[["","CycleFireGroupNext"]],2],"RIGHT.button.17":["button",17,[["","GalaxyMapOpen"]],1],"LEFT.button.14":["button",17,[["","UseBoostJuice"]],2],"RIGHT.button.18":["button",18,[["","PrimaryFire"]],1],"LEFT.button.17":["button",18,[["","SecondaryFire"]],2],"RIGHT.hat.1":["hat",1,[["Up","IncreaseEnginesPower"],["Right","IncreaseWeaponsPower"],["Down","ResetPowerDistribution"],["Left","IncreaseSystemsPower"]],1],"LEFT.hat.1":["hat",1,[["Up","SelectTarget"],["Up","UI_Up"],["Right","SelectHighestThreat"],["Right","UI_Right"],["Down","CycleNextHostileTarget"],["Down","UI_Down"],["Left","CycleNextSubsystem"],["Left","UI_Left"]],2]};
+
+const ESSENTIALS = [["Flight assist","ToggleFlightAssist","Flight","toggling FA-off is core combat flying",1],["Boost","UseBoostJuice","Flight","",1],["Landing gear","LandingGearToggle","Flight","",1],["Cargo scoop","ToggleCargoScoop","Flight","mining, rescue, limpets",1],["Rotational correction","DisableRotationCorrectToggle","Flight","off for fast station docking",0],["Reverse thrust","ToggleReverseThrottleInput","Flight","",0],["Jump (combined)","HyperSuperCombination","Navigation","",1],["Supercruise","Supercruise","Navigation","",1],["Hyperspace","Hyperspace","Navigation","",1],["Galaxy map","GalaxyMapOpen","Navigation","route plotting",1],["System map","SystemMapOpen","Navigation","",0],["Throttle to zero","SetSpeedZero","Navigation","the standard stop for docking",0],["Primary fire","PrimaryFire","Combat","",1],["Secondary fire","SecondaryFire","Combat","",1],["Next fire group","CycleFireGroupNext","Combat","",1],["Previous fire group","CycleFireGroupPrevious","Combat","",0],["Deploy hardpoints","DeployHardpointToggle","Combat","",1],["Heat sink","DeployHeatSink","Combat","silent running and cooling; life-saving",1],["Chaff","FireChaffLauncher","Combat","breaks gimbal lock on you",1],["Shield cell bank","UseShieldCell","Combat","the panic button in a fight",1],["Target ahead","SelectTarget","Combat","",1],["Cycle target","CycleNextTarget","Combat","",0],["Cycle hostile","CycleNextHostileTarget","Combat","",1],["Highest threat","SelectHighestThreat","Combat","",1],["Cycle subsystem","CycleNextSubsystem","Combat","",1],["Target's target","SelectTargetsTarget","Combat","who is it shooting at",0],["Pips to engines","IncreaseEnginesPower","Power","",1],["Pips to weapons","IncreaseWeaponsPower","Power","",1],["Pips to systems","IncreaseSystemsPower","Power","",1],["Balance pips","ResetPowerDistribution","Power","",1],["UI focus","UIFocus","Panels","the modifier that lets one hat drive every menu",1],["Left panel (nav)","FocusLeftPanel","Panels","",1],["Right panel (ship)","FocusRightPanel","Panels","",1],["Radar panel","FocusRadarPanel","Panels","",1],["Comms panel","FocusCommsPanel","Panels","",1],["Quick comms","QuickCommsPanel","Panels","",0],["Menu up","UI_Up","Panels","",1],["Menu down","UI_Down","Panels","",1],["Menu left","UI_Left","Panels","",1],["Menu right","UI_Right","Panels","",1],["Menu select","UI_Select","Panels","",1],["Menu back","UI_Back","Panels","",0],["Next panel tab","CycleNextPanel","Panels","",1],["Previous panel tab","CyclePreviousPanel","Panels","",0],["Lights","ShipSpotLightToggle","Utility","",1],["Night vision","NightVisionToggle","Utility","",0],["Radar range +","RadarIncreaseRange","Utility","",0],["Radar range −","RadarDecreaseRange","Utility","",0],["Eject cargo","EjectAllCargo","Utility","",1],["Mic mute","MicrophoneMute","Utility","",0],["Headlook toggle","HeadLookToggle","Utility","",0],["Headlook reset","HeadLookReset","Utility","",0],["FSS scanner","ExplorationFSSEnter","Exploration","system scanning",0],["Pause","Pause","Utility","",0]];
+
+/* Every step here binds a control that is ALREADY routed to vJoy, so none of
+   this touches the Gremlin profile - it is all done in Elite's controls menu. */
+const PLAN = [];
+
+const VJOY = { axes:8, buttons:32, povs:2 };
+
+const LAYOUT = [
+  { id:"axis.1", t:"chip", x:184, y:216, w:28, h:16, cap:"X"  },
+  { id:"axis.2", t:"chip", x:214, y:216, w:28, h:16, cap:"Y"  },
+  { id:"axis.3", t:"chip", x:244, y:216, w:28, h:16, cap:"TW" },
+  { id:"axis.4", t:"circ", x:252, y:130, r:10, cap:"tX" },
+  { id:"axis.5", t:"circ", x:252, y:152, r:10, cap:"tY" },
+  { id:"hat.1",  t:"rose", x:196, y:141, r:16, cap:"HAT" },
+  { id:"button.15", t:"rrect", x:196, y:174, w:28, h:15, cap:"15", q:1 },
+  { id:"button.16", t:"rrect", x:230, y:174, w:28, h:15, cap:"16", q:1 },
+  { id:"button.17", t:"rrect", x:196, y:192, w:28, h:15, cap:"17", q:1 },
+  { id:"button.18", t:"rrect", x:230, y:192, w:28, h:15, cap:"18", q:1 },
+  { id:"axis.8", t:"rrect", x:34,  y:96, w:28, h:76, cap:"LEV" },
+  { id:"axis.7", t:"circ",  x:48,  y:196, r:14, cap:"TRIM" },
+  { id:"axis.6", t:"rrect", x:392, y:96, w:28, h:76, cap:"LEV" },
+  { id:"button.1", t:"circ", x:104, y:206, r:14, cap:"1" },
+  { id:"button.2", t:"circ", x:140, y:206, r:14, cap:"2" },
+  { id:"button.3", t:"circ", x:104, y:242, r:14, cap:"3" },
+  { id:"button.4", t:"circ", x:140, y:242, r:14, cap:"4" },
+  { id:"button.5", t:"circ", x:314, y:206, r:14, cap:"5" },
+  { id:"button.6", t:"circ", x:350, y:206, r:14, cap:"6" },
+  { id:"button.7", t:"circ", x:314, y:242, r:14, cap:"7" },
+  { id:"button.8", t:"circ", x:350, y:242, r:14, cap:"8" },
+];
+const TRAY = [9,10,11,12,13,14,19,20,21,22,23,24];
+
+const LABELS = {"LEFT":{"axis.1":"stick left/right","axis.2":"stick fwd/back","axis.3":"stick twist","axis.4":"thumb X","axis.5":"thumb Y","axis.6":"lever left","axis.7":"trim wheel","axis.8":"lever right","button.5":"A · right cluster","button.6":"B · right cluster","button.7":"X · right cluster","button.8":"Y · right cluster","button.1":"A · left cluster","button.2":"B · left cluster","button.3":"X · left cluster","button.4":"Y · left cluster","button.15":"trigger (confirm)","button.13":"microswitch (confirm)","button.14":"microswitch 2 (confirm)","button.17":"lever detent (confirm)","hat.1":"8-way hat"},"RIGHT":{"axis.1":"stick left/right","axis.2":"stick fwd/back","axis.3":"stick twist","axis.4":"thumb X","axis.5":"thumb Y","axis.6":"lever right","axis.7":"trim wheel","axis.8":"lever left","button.1":"A · left cluster","button.2":"B · left cluster","button.3":"X · left cluster","button.4":"Y · left cluster","button.5":"A · right cluster","button.6":"B · right cluster","button.7":"X · right cluster","button.8":"Y · right cluster","button.15":"trigger (confirm)","button.16":"microswitch (confirm)","button.17":"microswitch 2 (confirm)","button.18":"lever detent (confirm)","hat.1":"8-way hat"}};
+const FRIENDLY = {"FireChaffLauncher":"Chaff","HumanoidEmoteSlot1":"Humanoid emote slot1","HumanoidUtilityWheelCycleMode":"Humanoid utility wheel cycle mode","MultiCrewThirdPersonFovOutButton":"Multi crew third person fov out button","RollRightButton":"Roll right","YawCameraRight":"Yaw camera right","FocusRightPanel":"Right panel (ship)","HumanoidPitchSensitivity":"Humanoid pitch sensitivity","OpenOrders":"Open orders","MouseHumanoidXMode":"Mouse humanoid X mode","GalnetAudio_ClearQueue":"Galnet audio clear queue","VanityCameraScrollRight":"Vanity camera scroll right","MotionHeadlook":"Motion headlook","HumanoidSwitchToSuitTool":"Humanoid switch to suit tool","EnableCameraLockOn":"Enable camera lock on","MouseHumanoidSensitivity":"Mouse humanoid sensitivity","HumanoidItemWheelButton_XLeft":"Humanoid item wheel button X left","HumanoidEmoteSlot8":"Humanoid emote slot8","CycleNextHostileTarget":"Next hostile","BackwardThrustButton_Landing":"Thrust back (landing)","FocusRightPanel_Buggy":"Focus right panel buggy","HumanoidJumpButton":"Humanoid jump button","MultiCrewThirdPersonMouseYDecay":"Multi crew third person mouse Y decay","MovePlacementCamZ":"Move placement cam Z","FSSMouseSensitivity":"FSS mouse sensitivity","SAAThirdPersonFovAxisRaw":"SAA third person fov axis raw","DeployHardpointToggle":"Hardpoints","HumanoidSwitchWeapon":"Humanoid switch weapon","SAAThirdPersonPitchUpButton":"SAA third person pitch up button","MoveFreeCamBackwards":"Move free cam backwards","MoveFreeCamDownAxis":"Move free cam down axis","OpenCodexGoToDiscovery":"Open codex go to discovery","HumanoidEmoteSlot7":"Humanoid emote slot7","MouseBuggyYDecay":"Mouse buggy Y decay","SAAThirdPersonMouseYMode":"SAA third person mouse Y mode","RollLeftButton_Landing":"Roll left (landing)","ExplorationSAAChangeScannedAreaViewToggle":"Exploration SAA change scanned area view toggle","LeftThrustButton_Landing":"Thrust left (landing)","TargetWingman2":"Target wingman2","ThrottleIncrement":"Throttle increment","CamYawRight":"Camera yaw right","BuggyRollAxisRaw":"Buggy roll axis raw","BuggyCycleFireGroupPrevious":"Buggy cycle fire group previous","ExplorationFSSRadioTuningX_Decrease":"Exploration FSS radio tuning X decrease","HumanoidPrimaryFireButton":"Humanoid primary fire button","ExplorationFSSQuit":"Exploration FSS quit","BuggyPitchAxis":"Buggy pitch axis","CamTranslateXAxis":"Camera move X","CamPitchUp":"Camera pitch up","MouseGUI":"Mouse GUI","QuickCommsPanel_Buggy":"Quick comms panel buggy","MovePlacementCamLeft":"Move placement cam left","HumanoidSelectNextGrenadeTypeButton":"Humanoid select next grenade type button","MouseDecayRate":"Mouse decay rate","IncreaseEnginesPower_Buggy":"Increase engines power buggy","ToggleCargoScoop":"Cargo scoop","LateralThrustRaw":"Lateral thrust (left/right)","SAAThirdPersonYawLeftButton":"SAA third person yaw left button","CycleNextPage":"Cycle next page","QuickCommsPanel_Humanoid":"Quick comms panel humanoid","RotateSettlementRight":"Rotate settlement right","TriggerFieldNeutraliser":"Trigger field neutraliser","RolePanelFocusOptions":"Role panel focus options","HumanoidPitchUpButton":"Humanoid pitch up button","SetSpeedMinus50":"Throttle −50%","ToggleFreeCam":"Toggle free cam","SetSpeed25":"Throttle 25%","KeyboardLayout":"Keyboard layout","HumanoidHealthPack":"Humanoid health pack","CommsPanelFocusOptions":"Comms panel focus options","BuggyRollLeftButton":"Buggy roll left button","ToggleCargoScoop_Buggy":"Toggle cargo scoop buggy","SelectTarget":"Target ahead","ExplorationFSSEnter":"FSS scanner","FriendsMenu":"Friends menu","MultiCrewSecondaryUtilityFire":"Multi crew secondary utility fire","DeployHeatSink":"Heat sink","TargetWingman1":"Target wingman1","ExplorationFSSCameraPitchIncreaseButton":"Exploration FSS camera pitch increase button","RadarIncreaseRange":"Radar range +","FSSMouseXMode":"FSS mouse X mode","PrimaryFire":"Primary fire","HumanoidHideWeaponButton":"Humanoid hide weapon button","BuggyTurretPitchDownButton":"Buggy turret pitch down button","FreeCamToggleHUD":"Free cam toggle HUD","UseBoostJuice":"Boost","QuitCamera":"Quit camera","PitchUpButton_Landing":"Pitch up (landing)","MultiCrewCockpitUICycleForward":"Multi crew cockpit UI cycle forward","YawAxisRaw":"Yaw","LeftThrustButton":"Thrust left","StoreEnableRotation":"Store enable rotation","ExplorationFSSCameraPitchDecreaseButton":"Exploration FSS camera pitch decrease button","HumanoidToggleNightVisionButton":"Humanoid toggle night vision button","MouseHeadlookInvert":"Mouse headlook invert","IncreaseEnginesPower":"Pips → engines","BlockMouseDecay":"Block mouse decay","VanityCameraTwo":"Vanity camera two","RightThrustButton_Landing":"Thrust right (landing)","HeadlookSensitivity":"Headlook sensitivity","VanityCameraNine":"Vanity camera nine","ToggleReverseThrottleInputFreeCam":"Toggle reverse throttle input free cam","WingNavLock":"Wing nav lock","UseAlternateFlightValuesToggle":"Use alternate flight values toggle","SteeringAxis":"Steering axis","yawRotateHeadlook":"yaw rotate headlook","YawCamera":"Yaw camera","GalaxyMapOpen_Buggy":"Galaxy map open buggy","CommanderCreator_Redo":"Commander creator redo","RotateSettlementLeft":"Rotate settlement left","ToggleButtonUpInput":"Throttle forward-only toggle","MouseTurretYMode":"Mouse turret Y mode","IncreaseWeaponsPower_Buggy":"Increase weapons power buggy","PhotoCameraToggle_Humanoid":"Photo camera toggle humanoid","VanityCameraSix":"Vanity camera six","MoveFreeCamLeft":"Move free cam left","CamTranslateRight":"Camera right","ResetPowerDistribution":"Balance pips","BuggyTurretPitchUpButton":"Buggy turret pitch up button","SetSpeed75":"Throttle 75%","MultiCrewThirdPersonMouseXDecay":"Multi crew third person mouse X decay","VanityCameraTen":"Vanity camera ten","UIFocusMode":"UI focus mode","MouseTurretYDecay":"Mouse turret Y decay","YawToRollButton":"Yaw-to-roll (hold)","LeftPanelFocusOptions":"Left panel focus options","OrderHoldFire":"Order hold fire","HumanoidWalkButton":"Humanoid walk button","OrderFollow":"Order follow","UIFocus":"UI focus (hold)","SelectHighestThreat":"Highest threat","UI_Select":"Menu select","FreeCamSpeedDec":"Free cam speed dec","GalnetAudio_Play_Pause":"Galnet audio play pause","YawRightButton_Landing":"Yaw right (landing)","VanityCameraEight":"Vanity camera eight","MovePlacementCamDown":"Move placement cam down","CamZoomOut":"Camera zoom out","MultiCrewThirdPersonMouseYMode":"Multi crew third person mouse Y mode","RollAxisRaw":"Roll","ExplorationFSSZoomOut":"Exploration FSS zoom out","PitchCameraDown":"Pitch camera down","GalnetAudio_SkipBackward":"Galnet audio skip backward","CyclePreviousPanel":"Previous panel tab","HumanoidToggleMissionHelpPanelButton":"Humanoid toggle mission help panel button","StoreToggle":"Store toggle","HeadLookToggle":"Headlook toggle","SetSpeedMinus100":"Throttle −100%","FStopInc":"F stop inc","CyclePreviousSubsystem":"Previous subsystem","MouseBuggySteeringXMode":"Mouse buggy steering X mode","UpThrustButton_Landing":"Thrust up (landing)","FSSMouseXDecay":"FSS mouse X decay","SecondaryFire":"Secondary fire","CycleNextSubsystem":"Next subsystem","SetSpeed100":"Throttle 100%","HumanoidToggleFlashlightButton":"Humanoid toggle flashlight button","MouseXMode":"Mouse X mode","SAAThirdPersonYawRightButton":"SAA third person yaw right button","BuggyThrottleRange":"Buggy throttle range","SAAThirdPersonMouseXDecay":"SAA third person mouse X decay","HumanoidEmoteWheelButton":"Humanoid emote wheel button","MoveFreeCamUp":"Move free cam up","VanityCameraScrollLeft":"Vanity camera scroll left","CommanderCreator_Rotation":"Commander creator rotation","SetSpeed50":"Throttle 50%","CamYawLeft":"Camera yaw left","StoreYawCamera":"Store yaw camera","SelectTargetsTarget":"Target's target","MouseDeadzone":"Mouse deadzone","VerticalThrustAlternate":"Vertical thrust alternate","EnableAimAssistOnFoot":"Enable aim assist on foot","HumanoidItemWheelButton_YAxis":"Humanoid item wheel button Y axis","UpThrustButton":"Thrust up","MouseBuggyRollingXDecay":"Mouse buggy rolling X decay","YawPlacementCameraRight":"Yaw placement camera right","OrderHoldPosition":"Order hold position","UI_Toggle":"UI toggle","MouseSensitivity":"Mouse sensitivity","BuggyTurretYawAxisRaw":"Buggy turret yaw axis raw","YawAxisAlternate":"Yaw axis alternate","NightVisionToggle":"Night vision","MouseHeadlook":"Mouse headlook","VanityCameraThree":"Vanity camera three","DisableRotationCorrectToggle":"Rotational correction","CamPitchAxis":"Camera pitch","MovePlacementCamDownAxis":"Move placement cam down axis","GalaxyMapOpen":"Galaxy map","HumanoidSelectPrimaryWeaponButton":"Humanoid select primary weapon button","IncreaseSpeedButtonPartial":"Increase speed button partial","FocusOnTextEntryField":"Focus on text entry field","FreeCamZoomIn":"Free cam zoom in","HumanoidToggleToolModeButton":"Humanoid toggle tool mode button","StoreCamZoomIn":"Store cam zoom in","RollAxisAlternate":"Roll axis alternate","VanityCameraOne":"Vanity camera one","SetSpeedMinus75":"Throttle −75%","PitchPlacementCamera":"Pitch placement camera","CycleNextPanel":"Next panel tab","PitchUpButton":"Pitch up","MultiCrewThirdPersonFovInButton":"Multi crew third person fov in button","BuggyToggleReverseThrottleInput":"Buggy toggle reverse throttle input","CamTranslateZHold":"Camera Z (hold)","AheadThrust_Landing":"Forward/back thrust (landing)","MouseLinearity":"Mouse linearity","SAAThirdPersonMouseXMode":"SAA third person mouse X mode","HumanoidEmoteSlot5":"Humanoid emote slot5","BackwardThrustButton":"Thrust back","SAAThirdPersonFovInButton":"SAA third person fov in button","HumanoidSecondaryInteractButton":"Humanoid secondary interact button","MoveFreeCamRight":"Move free cam right","OpenCodexGoToDiscovery_Buggy":"Open codex go to discovery buggy","ToggleAdvanceMode":"Toggle advance mode","HumanoidPrimaryInteractButton":"Humanoid primary interact button","MultiCrewThirdPersonFovAxisRaw":"Multi crew third person fov axis raw","SAAThirdPersonMouseSensitivity":"SAA third person mouse sensitivity","RollRightButton_Landing":"Roll right (landing)","FreeCamZoomOut":"Free cam zoom out","PitchPlacementCameraDown":"Pitch placement camera down","ToggleRotationLock":"Toggle rotation lock","FocusRadarPanel_Buggy":"Focus radar panel buggy","BuggyTurretPitchAxisRaw":"Buggy turret pitch axis raw","FreeCamMouseSensitivity":"Free cam mouse sensitivity","HumanoidCrouchButton":"Humanoid crouch button","ToggleFlightAssist":"Flight assist","DownThrustButton":"Thrust down","RollCameraRight":"Roll camera right","HumanoidEmoteSlot2":"Humanoid emote slot2","MouseXDecay":"Mouse X decay","PlacementCamMouseYDecay":"Placement cam mouse Y decay","SteerRightButton":"Steer right button","FocusLeftPanel_Buggy":"Focus left panel buggy","PlacementCamSpeedDec":"Placement cam speed dec","HumanoidItemWheelButton_YUp":"Humanoid item wheel button Y up","MouseTurretXDecay":"Mouse turret X decay","Pause":"Pause","OrbitLinesToggle":"Orbit lines toggle","RightPanelFocusOptions":"Right panel focus options","BuggyPitchUpButton":"Buggy pitch up button","MultiCrewThirdPersonMouseXMode":"Multi crew third person mouse X mode","FreeCamMouseXDecay":"Free cam mouse X decay","YawToRollMode_Landing":"Yaw to roll mode (landing)","MoveFreeCamUpAxis":"Move free cam up axis","CamTranslateBackward":"Camera back","BuggyPrimaryFireButton":"Buggy primary fire button","PlacementCamSpeedInc":"Placement cam speed inc","FSSMouseLinearity":"FSS mouse linearity","VanityCameraFive":"Vanity camera five","UseShieldCell":"Shield cell bank","HeadlookDefault":"Headlook default","UI_Down":"Menu down","PitchCamera":"Pitch camera","MultiCrewToggleMode":"Multi crew toggle mode","SystemMapOpen_Humanoid":"System map open humanoid","FSSMouseYDecay":"FSS mouse Y decay","EnableMenuGroupsOnFoot":"Enable menu groups on foot","MicrophoneMute":"Mic mute","VanityCameraSeven":"Vanity camera seven","ExplorationFSSRadioTuningAbsoluteX":"Exploration FSS radio tuning absolute X","MuteButtonMode":"Mute button mode","ForwardKey":"Throttle up (step)","HumanoidBattery":"Humanoid battery","BuggySecondaryFireButton":"Buggy secondary fire button","EnableRumbleTrigger":"Enable rumble trigger","PitchCameraUp":"Pitch camera up","HumanoidReloadButton":"Humanoid reload button","HumanoidSelectNextWeaponButton":"Humanoid select next weapon button","MultiCrewThirdPersonPitchAxisRaw":"Multi crew third person pitch axis raw","HumanoidSelectShieldGrenade":"Humanoid select shield grenade","FSSMouseDeadzone":"FSS mouse deadzone","HeadlookIncrement":"Headlook increment","HeadLookYawRight":"Headlook right","MouseYDecay":"Mouse Y decay","MoveFreeCamY":"Move free cam Y","HumanoidToggleShieldsButton":"Humanoid toggle shields button","IncreaseSystemsPower":"Pips → systems","HumanoidRotateAxis":"Humanoid rotate axis","PitchCameraMouse":"Pitch camera mouse","HumanoidForwardAxis":"Humanoid forward axis","SetSpeedMinus25":"Throttle −25%","HumanoidRotateSensitivity":"Humanoid rotate sensitivity","LateralThrustAlternate":"Lateral thrust alternate","CamZoomAxis":"Camera zoom","PlaceSettlement":"Place settlement","HyperSuperCombination":"Frame shift drive (jump)","HeadLookReset":"Headlook reset","CamTranslateZAxis":"Camera move Z","YawLeftButton_Landing":"Yaw left (landing)","HumanoidSwitchToRechargeTool":"Humanoid switch to recharge tool","ExplorationSAAExitThirdPerson":"Exploration SAA exit third person","HumanoidRotateRightButton":"Humanoid rotate right button","Supercruise":"Supercruise","CamZoomIn":"Camera zoom in","PitchDownButton":"Pitch down","MovePlacementCamX":"Move placement cam X","RollCamera":"Roll camera","ChangeConstructionOption":"Change construction option","VerticalThrust_Landing":"Vertical thrust (up/down) (landing)","IncreaseWeaponsPower":"Pips → weapons","FixCameraWorldToggle":"Fix camera world toggle","MoveFreeCamZ":"Move free cam Z","MovePlacementCamY":"Move placement cam Y","AutoBreakBuggyButton":"Auto break buggy button","SAAThirdPersonYawAxisRaw":"SAA third person yaw axis raw","CamTranslateYAxis":"Camera move Y","RadarDecreaseRange":"Radar range −","HeadLookPitchUp":"Headlook up","FSSMouseYMode":"FSS mouse Y mode","HeadlookResetOnToggle":"Headlook reset on toggle","HumanoidPitchDownButton":"Humanoid pitch down button","VanityCameraFour":"Vanity camera four","MouseHeadlookSensitivity":"Mouse headlook sensitivity","PitchDownButton_Landing":"Pitch down (landing)","ForwardThrustButton":"Thrust forward","HumanoidBackwardButton":"Humanoid backward button","CqcMuteButtonMode":"CQC mute button mode","MultiCrewThirdPersonYawAxisRaw":"Multi crew third person yaw axis raw","CyclePreviousTarget":"Previous target","ToggleBuggyTurretButton":"Toggle buggy turret button","DownThrustButton_Landing":"Thrust down (landing)","PhotoCameraToggle":"Photo camera toggle","SystemMapOpen":"System map","MultiCrewPrimaryFire":"Multi crew primary fire","CamTranslateLeft":"Camera left","MoveFreeCamX":"Move free cam X","CamTranslateForward":"Camera forward","SelectTarget_Buggy":"Select target buggy","MouseTurretXMode":"Mouse turret X mode","ExplorationSAAPreviousGenus":"Exploration SAA previous genus","FocusLeftPanel":"Left panel (navigation)","VerticalThrustersButton":"Vertical thrusters button","HumanoidOpenAccessPanelButton":"Humanoid open access panel button","HumanoidSelectEMPGrenade":"Humanoid select EMP grenade","MovePlacementCamRight":"Move placement cam right","HumanoidThrowGrenadeButton":"Humanoid throw grenade button","EnableMenuGroupsSRV":"Enable menu groups SRV","HeadLookToggle_Buggy":"Head look toggle buggy","HumanoidStrafeAxis":"Humanoid strafe axis","DeployHardpointsOnFire":"Deploy hardpoints on fire","CyclePreviousPage":"Cycle previous page","CamPitchDown":"Camera pitch down","EnableMenuGroups":"Enable menu groups","UI_Right":"Menu right","HeadLookYawAxis":"Headlook yaw","HumanoidRotateLeftButton":"Humanoid rotate left button","YawToRollMode_FAOff":"Yaw to roll mode FA off","SAAThirdPersonFovOutButton":"SAA third person fov out button","ExplorationFSSMiniZoomOut":"Exploration FSS mini zoom out","YawToRollMode":"Yaw to roll mode","MultiCrewThirdPersonPitchDownButton":"Multi crew third person pitch down button","CamYawAxis":"Camera yaw","HumanoidConflictContextualUIButton":"Humanoid conflict contextual UI button","YawPlacementCamera":"Yaw placement camera","MoveFreeCamForward":"Move free cam forward","StoreCamZoomOut":"Store cam zoom out","ExplorationFSSDiscoveryScan":"Exploration FSS discovery scan","HumanoidSwitchToCompAnalyser":"Humanoid switch to comp analyser","FStopDec":"F stop dec","ShipSpotLightToggle":"Lights","ExplorationFSSRadioTuningX_Raw":"Exploration FSS radio tuning X raw","ChargeECM":"Charge ECM","YawCameraLeft":"Yaw camera left","YawLeftButton":"Yaw left","BuggyCycleFireGroupNext":"Buggy cycle fire group next","CommanderCreator_Rotation_MouseToggle":"Commander creator rotation mouse toggle","CycleNextTarget":"Next target","StorePitchCamera":"Store pitch camera","ThrottleRange":"Throttle range","FreeCamMouseYDecay":"Free cam mouse Y decay","CycleFireGroupPrevious":"Previous fire group","PitchPlacementCameraUp":"Pitch placement camera up","HeadLookPitchAxisRaw":"Headlook pitch","FSSTuningSensitivity":"FSS tuning sensitivity","ExplorationFSSCameraYawDecreaseButton":"Exploration FSS camera yaw decrease button","HumanoidPing":"Humanoid ping","HumanoidSelectPreviousWeaponButton":"Humanoid select previous weapon button","ExplorationFSSZoomIn":"Exploration FSS zoom in","CommanderCreator_Undo":"Commander creator undo","HumanoidSelectPreviousGrenadeTypeButton":"Humanoid select previous grenade type button","VerticalThrustRaw":"Vertical thrust (up/down)","SAAThirdPersonPitchAxisRaw":"SAA third person pitch axis raw","GalaxyMapOpen_Humanoid":"Galaxy map open humanoid","ToggleDriveAssist":"Toggle drive assist","HumanoidSelectFragGrenade":"Humanoid select frag grenade","MovePlacementCamBackwards":"Move placement cam backwards","FocusCommsPanel_Buggy":"Focus comms panel buggy","PhotoCameraToggle_Buggy":"Photo camera toggle buggy","PitchAxis_Landing":"Pitch (landing)","OrderFocusTarget":"Order focus target","ExplorationFSSTarget":"Exploration FSS target","ExplorationFSSCameraPitch":"Exploration FSS camera pitch","MovePlacementCamUpAxis":"Move placement cam up axis","ExplorationFSSCameraYaw":"Exploration FSS camera yaw","FocusCommsPanel":"Comms panel","EjectAllCargo_Buggy":"Eject all cargo buggy","ExplorationFSSMiniZoomIn":"Exploration FSS mini zoom in","BuggyTurretMouseDeadzone":"Buggy turret mouse deadzone","RadarRangeAxis":"Radar range axis","BuggyTurretMouseLinearity":"Buggy turret mouse linearity","MultiCrewThirdPersonPitchUpButton":"Multi crew third person pitch up button","OrderAggressiveBehaviour":"Order aggressive behaviour","RotateSettlement":"Rotate settlement","FreeCamSpeedInc":"Free cam speed inc","YawAxis_Landing":"Yaw (landing)","MouseReset":"Mouse reset","DecreaseSpeedButtonPartial":"Decrease speed button partial","FocusRadarPanel":"Radar panel (role)","CycleFireGroupNext":"Next fire group","EngineColourToggle":"Engine colour toggle","BuggyPitchDownButton":"Buggy pitch down button","ExitSettlementPlacementCamera":"Exit settlement placement camera","RollLeftButton":"Roll left","SetSpeedZero":"Throttle 0%","MovePlacementCamForward":"Move placement cam forward","ForwardThrustButton_Landing":"Thrust forward (landing)","BuggyTurretYawLeftButton":"Buggy turret yaw left button","MouseBuggySteeringXDecay":"Mouse buggy steering X decay","MouseYMode":"Mouse Y mode","HumanoidSelectUtilityWeaponButton":"Humanoid select utility weapon button","OrderRequestDock":"Order request dock","PitchAxisRaw":"Pitch","ExplorationFSSShowHelp":"Exploration FSS show help","HumanoidEmoteSlot6":"Humanoid emote slot6","CamTranslateDown":"Camera down","HumanoidItemWheelButton_YDown":"Humanoid item wheel button Y down","SteerLeftButton":"Steer left button","CyclePreviousHostileTarget":"Previous hostile","HumanoidClearAuthorityLevel":"Humanoid clear authority level","TargetWingman0":"Target wingman0","PlacementCamMouseXDecay":"Placement cam mouse X decay","SAAThirdPersonPitchDownButton":"SAA third person pitch down button","UI_Up":"Menu up","MultiCrewPrimaryUtilityFire":"Multi crew primary utility fire","MultiCrewSecondaryFire":"Multi crew secondary fire","ExplorationFSSCameraYawIncreaseButton":"Exploration FSS camera yaw increase button","HumanoidEmoteSlot4":"Humanoid emote slot4","WeaponColourToggle":"Weapon colour toggle","SystemMapOpen_Buggy":"System map open buggy","HumanoidItemWheelButton_XAxis":"Humanoid item wheel button X axis","ShowPGScoreSummaryInput":"Show PG score summary input","HumanoidZoomButton":"Humanoid zoom button","MultiCrewThirdPersonYawLeftButton":"Multi crew third person yaw left button","YawRightButton":"Yaw right","SAAThirdPersonMouseYDecay":"SAA third person mouse Y decay","LandingGearToggle":"Landing gear","LateralThrust_Landing":"Lateral thrust (left/right) (landing)","HMDReset":"HMD reset","RecallDismissShip":"Recall dismiss ship","HumanoidPitchAxis":"Humanoid pitch axis","AheadThrust":"Forward/back thrust","BuggyTurretYawRightButton":"Buggy turret yaw right button","BuggyRollRightButton":"Buggy roll right button","UIFocus_Buggy":"UI focus buggy","RollAxis_Landing":"Roll (landing)","TargetNextRouteSystem":"Target next route system","EjectAllCargo":"Eject all cargo","HumanoidStrafeRightButton":"Humanoid strafe right button","HumanoidMeleeButton":"Humanoid melee button","HumanoidItemWheelButton":"Humanoid item wheel button","MouseBuggyRollingXMode":"Mouse buggy rolling X mode","PitchAxisAlternate":"Pitch axis alternate","DriveSpeedAxis":"Drive speed axis","PlayerHUDModeToggle_Buggy":"Player HUD mode toggle buggy","UI_Left":"Menu left","HumanoidStrafeLeftButton":"Humanoid strafe left button","OrderDefensiveBehaviour":"Order defensive behaviour","FixCameraRelativeToggle":"Fix camera relative toggle","YawCameraMouse":"Yaw camera mouse","HumanoidEmoteSlot3":"Humanoid emote slot3","MouseBuggyYMode":"Mouse buggy Y mode","ExplorationSAANextGenus":"Exploration SAA next genus","CamTranslateUp":"Camera up","IncreaseSpeedButtonMax":"Increase speed button max","HeadlookMotionSensitivity":"Headlook motion sensitivity","QuickCommsPanel":"Quick comms","HumanoidItemWheelButton_XRight":"Humanoid item wheel button X right","PlayerHUDModeToggle":"Player HUD mode toggle","HeadLookPitchDown":"Headlook down","ToggleReverseThrottleInput":"Reverse throttle","BuggyTurretMouseSensitivity":"Buggy turret mouse sensitivity","ExplorationFSSRadioTuningX_Increase":"Exploration FSS radio tuning X increase","Hyperspace":"Hyperspace jump","GalnetAudio_SkipForward":"Galnet audio skip forward","HumanoidForwardButton":"Humanoid forward button","RightThrustButton":"Thrust right","HeadLookYawLeft":"Headlook left","IncreaseSystemsPower_Buggy":"Increase systems power buggy","YawToRollSensitivity":"Yaw to roll sensitivity","FocusCommsPanel_Humanoid":"Focus comms panel humanoid","BackwardKey":"Throttle down (step)","MouseHumanoidYMode":"Mouse humanoid Y mode","ThrottleRangeFreeCam":"Throttle range free cam","BuggyThrottleIncrement":"Buggy throttle increment","YawPlacementCameraLeft":"Yaw placement camera left","GalaxyMapHome":"Galaxy map home","MovePlacementCamUp":"Move placement cam up","MultiCrewThirdPersonYawRightButton":"Multi crew third person yaw right button","RollCameraLeft":"Roll camera left","PlacementCamMouseSensitivity":"Placement cam mouse sensitivity","ResetPowerDistribution_Buggy":"Reset power distribution buggy","HumanoidItemWheel_AcceptMouseInput":"Humanoid item wheel accept mouse input","TriggerColonisationModule":"Trigger colonisation module","HeadlightsBuggyButton":"Headlights buggy button","UI_Back":"Menu back","HumanoidSprintButton":"Humanoid sprint button","HeadlookMode":"Headlook mode","HeadlookSmoothing":"Headlook smoothing","MultiCrewCockpitUICycleBackward":"Multi crew cockpit UI cycle backward","DecreaseSpeedButtonMax":"Decrease speed button max","MoveFreeCamDown":"Move free cam down","ThrottleAxis":"Throttle","DriveAssistDefault":"Drive assist default","HumanoidSelectSecondaryWeaponButton":"Humanoid select secondary weapon button","MultiCrewThirdPersonMouseSensitivity":"Multi crew third person mouse sensitivity"};
+const label = (side, id) => (LABELS[side] || {})[id] || "";
+const KIND_WORD = { axis:"Axis", button:"Btn", hat:"Hat" };
+const ctrlName = (side, id) => { const [k, n] = id.split("."); return `${KIND_WORD[k] || k} ${n}${label(side, id) ? " · " + label(side, id) : ""}`; };
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const words = s => FRIENDLY[s] || s.replace(/(?<=[a-z0-9])(?=[A-Z])/g," ");
+
+const state = (side, id) => {
+  const r = ROUTED[side + "." + id];
+  return !r ? "unrouted" : (r[2].length ? "bound" : "free");
+};
+/* What Elite sees, named the way Elite names it (hosas/names.py): Joy_XAxis, Joy_17, Joy_POV1;
+   "· vJoy 2" when the sticks have a device each. */
+const vlabel = r => !r ? null :
+  (r[0] === "axis" ? ["Joy_XAxis","Joy_YAxis","Joy_ZAxis","Joy_RXAxis","Joy_RYAxis","Joy_RZAxis","Joy_UAxis","Joy_VAxis"][r[1]-1]
+   : r[0] === "hat" ? "Joy_POV" + r[1] : "Joy_" + r[1]) + (r[3] ? " · vJoy " + r[3] : "");
+
+/* tooltip text so hovering teaches without a click */
+function tip(side, id) {
+  const r = ROUTED[side + "." + id], st = state(side, id);
+  const head = `${side} · ${ctrlName(side, id)}`;
+  if (st === "bound") return `${head}\n${vlabel(r)} → ` +
+    r[2].map(([d,f]) => (d ? d + ": " : "") + f).join("\n" + " ".repeat(vlabel(r).length + 3));
+  if (st === "free") return `${head}\n${vlabel(r)} — free, needs an Elite bind`;
+  return `${head}\nnot routed in Gremlin`;
+}
+
+/* ---- diagram ------------------------------------------------------- */
+const BASE = `
+<rect x="16" y="34" width="422" height="248" rx="26" class="plate"/>
+<rect x="186" y="48" width="82" height="38" rx="5" class="screen"/>
+<circle cx="227" cy="162" r="64" class="grip"/>
+<rect x="30" y="88" width="36" height="94" rx="10" class="slot"/>
+<rect x="388" y="88" width="36" height="94" rx="10" class="slot"/>
+<rect x="204" y="254" width="46" height="16" rx="4" class="slot"/>
+<text x="227" y="265" class="platetext">nav</text>
+<text x="227" y="72" class="platetext">FMD</text>`;
+
+const shapeFor = c =>
+  c.t === "circ"  ? `<circle class="shape" cx="${c.x}" cy="${c.y}" r="${c.r}"/>` :
+  c.t === "rrect" ? `<rect class="shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="3"/>` :
+  c.t === "chip"  ? `<rect class="shape" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="8"/>` :
+  (() => { const {x,y,r} = c, a = r*0.42;
+    return `<path class="shape" d="M${x-a} ${y-r} h${a*2} v${r-a} h${r-a} v${a*2} h${-(r-a)} v${r-a}
+      h${-a*2} v${-(r-a)} h${-(r-a)} v${-a*2} h${r-a} z"/>`; })();
+
+const capPos = c => (c.t === "circ" || c.t === "rose")
+  ? [c.x, c.y + 3] : [c.x + c.w/2, c.y + c.h/2 + 3.5];
+
+/* The VelocityOne's orientation setting renumbers the two base clusters. The
+   LEFT stick runs in "left" orientation, so its left-hand cluster is 5-8. */
+const CLUSTER_SWAP = {"LEFT":false,"RIGHT":false};
+function placed(side, c) {
+  if (!CLUSTER_SWAP[side] || c.t !== "circ" || !/^button\.[1-8]$/.test(c.id)) return c;
+  const n = +c.id.split(".")[1];
+  const mirror = LAYOUT.find(o => o.id === "button." + (n <= 4 ? n + 4 : n - 4));
+  return { ...c, x: mirror.x, y: mirror.y };
+}
+function drawStick(side) {
+  const hots = LAYOUT.map(c0 => { const c = placed(side, c0);
+    const [cx, cy] = capPos(c);
+    return `<g class="hot ${state(side, c.id)}" data-side="${side}" data-id="${c.id}"
+              tabindex="0" role="button" aria-label="${esc(tip(side, c.id))}">
+              <title>${esc(tip(side, c.id))}</title>
+              ${shapeFor(c)}
+              <text class="cap" x="${cx}" y="${cy}" text-anchor="middle">${esc(c.cap)}${c.q ? "?" : ""}</text>
+            </g>`;
+  }).join("");
+
+  const chips = TRAY.map(n => {
+    const id = "button." + n;
+    return `<button class="tchip ${state(side, id)}" data-side="${side}" data-id="${id}"
+              title="${esc(tip(side, id))}">B${n}</button>`;
+  }).join("");
+
+  return `<svg class="diagram" viewBox="0 0 454 292" role="img" aria-label="${side} stick control map">
+      <g class="art">${BASE}</g>${hots}
+    </svg>
+    <div class="tray">
+      <h4>Buttons the panel legend does not place — position unconfirmed</h4>
+      <div class="traychips">${chips}</div>
+    </div>`;
+}
+
+$("sticks").innerHTML = ["LEFT","RIGHT"].map(side =>
+  `<div class="stickbox" data-side="${side}"><h3>${side} stick</h3>${drawStick(side)}</div>`).join("");
+
+const svgCss = document.createElement("style");
+svgCss.textContent = `
+.plate { fill:var(--raised); stroke:var(--line); stroke-width:1.2; }
+.screen, .slot { fill:var(--sunk); stroke:var(--line); stroke-width:1; }
+.grip { fill:none; stroke:var(--line); stroke-width:1.2; stroke-dasharray:3 4; }
+.platetext { font-family:var(--f-body); font-size:8px; fill:var(--ink-faint); text-anchor:middle; }
+.hot .cap { fill:var(--ink-faint); }
+.stickbox[data-side="LEFT"]  .hot.bound .shape { fill:var(--left); stroke:var(--left); }
+.stickbox[data-side="LEFT"]  .hot.free  .shape { fill:var(--left-soft); stroke:var(--left); }
+.stickbox[data-side="LEFT"]  .hot.free  .cap { fill:var(--left); }
+.stickbox[data-side="RIGHT"] .hot.bound .shape { fill:var(--right); stroke:var(--right); }
+.stickbox[data-side="RIGHT"] .hot.free  .shape { fill:var(--right-soft); stroke:var(--right); }
+.stickbox[data-side="RIGHT"] .hot.free  .cap { fill:var(--right); }
+.hot.bound .cap { fill:var(--surface); }
+.hot.unrouted .shape { fill:none; stroke:var(--ink-faint); stroke-dasharray:3 3; opacity:.7; }
+.hot.sel .shape, .hot.live .shape { stroke:var(--focus); }
+.hot.live-v .shape { stroke:var(--ink); stroke-width:4; }
+.hot.cand .shape { stroke:var(--focus); stroke-dasharray:none; fill:var(--focus); }
+.hot.cand .cap { fill:var(--surface); }`;
+document.head.appendChild(svgCss);
+
+/* ---- budget -------------------------------------------------------- */
+const all = [];
+["LEFT","RIGHT"].forEach(s => {
+  for (let i=1;i<=8;i++)  all.push([s,"axis."+i]);
+  for (let i=1;i<=24;i++) all.push([s,"button."+i]);
+  all.push([s,"hat.1"]);
+});
+const counts = { bound:0, free:0, unrouted:0 };
+all.forEach(([s,id]) => counts[state(s,id)]++);
+
+const usedAxes = new Set(), usedBtns = new Set(), usedPovs = new Set();
+Object.values(ROUTED).forEach(([t,n]) =>
+  (t === "axis" ? usedAxes : t === "hat" ? usedPovs : usedBtns).add(n));
+const freeBtnSlots = VJOY.buttons - usedBtns.size;
+const todo = ESSENTIALS.filter(e => !e[4]).length;
+const capacity = counts.free + freeBtnSlots;
+
+$("budget").innerHTML = [
+  ["Bound now", counts.bound, "reach a game function", ""],
+  ["Routed, no bind", counts.free, "an Elite bind is all they need", "some"],
+  ["Not routed", counts.unrouted, "need a Gremlin mapping first", ""],
+  ["vJoy axes", `${usedAxes.size}/${VJOY.axes}`, "full — no axis left", "full"],
+  ["vJoy buttons", `${usedBtns.size}/${VJOY.buttons}`, `${freeBtnSlots} slots left`, "some"],
+  ["vJoy POV hats", `${usedPovs.size}/${VJOY.povs}`, "full", "full"],
+].map(([t,v,sub,cls]) =>
+  `<div><dt>${t}</dt><dd class="${cls}">${v}</dd><span class="sub">${sub}</span></div>`).join("");
+
+$("gap").innerHTML = `
+  <h3>Every panel control is unbound — you cannot open a menu from the sticks.</h3>
+  <p><b>${todo}</b> essential functions have no binding, against <b>${capacity}</b> places to put
+  them (${counts.free} controls already routed and waiting, plus ${freeBtnSlots} unused vJoy button
+  slots). All ${VJOY.axes} vJoy axes and both POV hats are spent, so nothing analogue can be added
+  without freeing something first.</p>
+  <p>The plan below clears ${PLAN.length} of them using only controls that are <i>already routed</i>,
+  so it is all done in Elite's controls menu with no Gremlin edit. That still leaves
+  <b>${todo - PLAN.length}</b>, which is what a <b>shift layer</b> is for: one button switching a
+  Gremlin <i>mode</i> doubles every other button, and the tool already reads modes and validates
+  each separately.</p>`;
+
+/* ---- detail -------------------------------------------------------- */
+const DEFAULT_DETAIL = `
+  <div>
+    <span class="who" style="color:var(--ink-faint)">Nothing selected</span>
+    <span class="hint">Hover any control to read it. Click one to see its chain, or click a
+      function or a plan step to light up where it can go.</span>
+  </div>
+  <div class="aside">
+    <span class="who" style="color:var(--ink-faint)">Fastest wins</span>
+    <span class="hint">The ${counts.free} hollow controls need nothing but an Elite bind —
+      no Gremlin edit, no restart. The ${counts.unrouted} dashed ones need a Gremlin mapping first,
+      and only ${freeBtnSlots} vJoy button slots remain for them.</span>
+  </div>`;
+$("detail").innerHTML = DEFAULT_DETAIL;
+
+const clearCls = c => document.querySelectorAll("." + c).forEach(el => el.classList.remove(c));
+function clearAll() {
+  clearCls("sel"); clearCls("cand");
+  document.querySelectorAll(".fn.sel,.step.sel,.tchip.sel").forEach(el => el.classList.remove("sel"));
+}
+const markControl = (side, id, cls) => {
+  document.querySelector(`.hot[data-side="${side}"][data-id="${id}"]`)?.classList.add(cls);
+  document.querySelector(`.tchip[data-side="${side}"][data-id="${id}"]`)?.classList.add(cls);
+};
+
+function showControl(side, id) {
+  clearAll();
+  markControl(side, id, "sel");
+  const r = ROUTED[side + "." + id], st = state(side, id);
+  const [kind, num] = id.split(".");
+  const d = $("detail");
+  d.dataset.side = side;
+
+  let main = `<span class="who">${side} · ${esc(ctrlName(side, id))}</span>`;
+  if (st === "bound") {
+    main += `<span class="pill bound">bound</span>` +
+      r[2].map(([dir,fn]) => `<span class="chain">${vlabel(r)}${dir ? " " + dir : ""} → ${esc(fn)}</span>`).join("");
+  } else if (st === "free") {
+    main += `<span class="pill free">routed, no bind</span>
+      <span class="chain">${vlabel(r)} — Elite can see it, nothing uses it</span>
+      <span class="hint">In Elite's controls menu, bind any function to <b>${vlabel(r)}</b>.
+        No Gremlin change, no restart.</span>`;
+  } else {
+    main += `<span class="pill unrouted">not routed</span>
+      <span class="hint">Gremlin does not map this, so Elite cannot see it at all.
+        ${kind === "axis"
+          ? `All ${VJOY.axes} vJoy axes are spent — you would have to free one first.`
+          : `Map it to one of the ${freeBtnSlots} unused vJoy buttons in Gremlin, then bind it in Elite.`}</span>`;
+  }
+
+  const step = PLAN.find(p => p[2] === side && p[3] === id);
+  const aside = step
+    ? `<span class="who" style="color:var(--ink-faint)">Suggested for this control</span>
+       <span class="chain">${esc(step[1])}</span>
+       <span class="hint">Bind <code>${esc(step[0])}</code> to <b>${esc(step[4])}</b>.
+         ${step[5] ? esc(step[5]) : ""}</span>`
+    : st === "bound"
+      ? `<span class="who" style="color:var(--ink-faint)">Already working</span>
+         <span class="hint">Nothing to do here. Move on to a hollow control.</span>`
+      : `<span class="who" style="color:var(--ink-faint)">Not in the plan</span>
+         <span class="hint">The suggested order fills the highest-value gaps first. This one is
+           spare capacity — good for a shift-layer bind later.</span>`;
+  d.innerHTML = `<div>${main}</div><div class="aside">${aside}</div>`;
+}
+
+function selectFn(fn) {
+  clearAll();
+  document.querySelectorAll(`.fn[data-fn="${CSS.escape(fn)}"]`).forEach(el => el.classList.add("sel"));
+  const entry = ESSENTIALS.find(e => e[1] === fn);
+  const d = $("detail");
+  d.removeAttribute("data-side");
+
+  if (entry && entry[4]) {
+    let where = "";
+    Object.entries(ROUTED).forEach(([k,r]) => {
+      if (!r[2].some(([,f]) => f === fn)) return;
+      const [side, kind, num] = k.split(".");
+      markControl(side, kind + "." + num, "sel");
+      where = `${side} ${kind} ${num}`;
+    });
+    d.innerHTML = `<div><span class="who" style="color:var(--ok)">${esc(entry[0])}</span>
+      <span class="pill bound">already bound</span>
+      <span class="chain">${esc(where)}</span></div>
+      <div class="aside"><span class="hint">Highlighted on the diagram.</span></div>`;
+    return;
+  }
+
+  let n = 0;
+  all.forEach(([side,id]) => {
+    if (state(side,id) !== "free") return;
+    markControl(side, id, "cand");
+    n++;
+  });
+  const step = PLAN.find(p => p[0] === fn);
+  d.innerHTML = `<div>
+      <span class="who" style="color:var(--warn)">${esc(entry ? entry[0] : words(fn))}</span>
+      <span class="pill free">not bound</span>
+      <span class="chain">${esc(fn)}</span>
+      <span class="hint">${n} controls are highlighted — each is routed to vJoy already, so binding
+        this to any of them is an Elite-only change.${entry && entry[3]
+          ? " " + esc(entry[3][0].toUpperCase() + entry[3].slice(1)) + "." : ""}</span>
+    </div>
+    <div class="aside">${step
+      ? `<span class="who" style="color:var(--ink-faint)">The plan says</span>
+         <span class="chain">${step[2]} ${step[3].replace("."," ")} → ${esc(step[4])}</span>
+         ${step[5] ? `<span class="hint">${esc(step[5])}</span>` : ""}`
+      : `<span class="who" style="color:var(--ink-faint)">Beyond the plan</span>
+         <span class="hint">Not in the suggested 16 — this one waits for a shift layer.</span>`}
+    </div>`;
+}
+
+/* ---- plan ---------------------------------------------------------- */
+$("plan-h2").textContent = PLAN.length
+  ? `Suggested next binds — ${PLAN.length}, all Elite-side, no Gremlin edit`
+  : "Suggested next binds — nothing free";
+$("planleft").textContent = `${todo - PLAN.length} essentials still need a shift layer`;
+if (!PLAN.length) $("plan").innerHTML = `<div class="step" style="grid-column:1/-1;cursor:default">
+  <span class="n">—</span><span><span class="nm">Every routed button already reaches a function.</span>
+  <span class="note">To bind more, either route one of the dashed buttons in Gremlin (${freeBtnSlots} vJoy button slots left)
+  or add a shift layer — one button switching a Gremlin mode doubles every other button.</span></span></div>`;
+else $("plan").innerHTML = PLAN.map(([fn, name, side, id, key, note], i) =>
+  `<div class="step" data-fn="${esc(fn)}" data-side="${side}" data-id="${id}" tabindex="0">
+     <span class="n">${String(i+1).padStart(2,"0")}</span>
+     <span><span class="nm">${esc(name)}</span>
+       <span class="to">${side} ${esc(id.replace("."," "))} → ${esc(key)}</span>
+       ${note ? `<span class="note">${esc(note)}</span>` : ""}</span>
+   </div>`).join("");
+
+$("plan").addEventListener("click", e => {
+  const step = e.target.closest(".step");
+  if (!step) return;
+  clearAll();
+  step.classList.add("sel");
+  markControl(step.dataset.side, step.dataset.id, "cand");
+  const [fn, name, side, id, key, note] = PLAN.find(p => p[0] === step.dataset.fn);
+  $("detail").dataset.side = side;
+  $("detail").innerHTML = `<div>
+      <span class="who">${esc(name)}</span>
+      <span class="chain">${side} ${esc(id.replace("."," "))} → ${esc(key)}</span>
+      <span class="hint">In Elite: Controls → find <b>${esc(name)}</b> → click it → press this
+        control on the ${side.toLowerCase()} stick. It should register as
+        <code>${esc(key)}</code> on the vJoy device.</span>
+    </div>
+    <div class="aside">
+      <span class="who" style="color:var(--ink-faint)">Why this one</span>
+      <span class="hint">${note ? esc(note) : "Free control, high-value function, no Gremlin edit needed."}</span>
+    </div>`;
+});
+
+/* ---- function list ------------------------------------------------- */
+let fnFilter = "todo";
+const boundWhere = {};
+Object.entries(ROUTED).forEach(([k,r]) => {
+  const [side, kind, num] = k.split(".");
+  r[2].forEach(([dir,fn]) => { boundWhere[fn] = `${side} ${kind} ${num}${dir ? " " + dir : ""}`; });
+});
+
+function renderFns() {
+  const out = [];
+  [...new Set(ESSENTIALS.map(e => e[2]))].forEach(cat => {
+    const inCat = ESSENTIALS.filter(e => e[2] === cat);
+    const items = inCat.filter(e => fnFilter === "all" || (fnFilter === "todo" ? !e[4] : e[4]));
+    if (!items.length) return;
+    const done = inCat.filter(e => e[4]).length;
+    out.push(`<div class="fncat"><div class="catrow"><span>${esc(cat)}</span>
+      <span>${done}/${inCat.length} bound</span></div>` +
+      items.map(([name, fn, , why, isDone]) =>
+        `<div class="fn ${isDone ? "done" : "todo"}" data-fn="${esc(fn)}" tabindex="0">
+          <span class="state">${isDone ? "●" : "○"}</span>
+          <span><span class="name">${esc(name)}</span>
+            ${why ? `<span class="why">${esc(why)}</span>` : ""}</span>
+          <span class="where">${isDone ? esc(boundWhere[fn] || "") : esc(words(fn))}</span>
+        </div>`).join("") + `</div>`);
+  });
+  $("fnlist").innerHTML = out.join("");
+}
+renderFns();
+
+/* ---- events -------------------------------------------------------- */
+function hookControlClicks(root) {
+  root.addEventListener("click", e => {
+    const hot = e.target.closest(".hot, .tchip");
+    if (hot) showControl(hot.dataset.side, hot.dataset.id);
+  });
+  root.addEventListener("keydown", e => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const hot = e.target.closest(".hot");
+    if (hot) { e.preventDefault(); showControl(hot.dataset.side, hot.dataset.id); }
+  });
+}
+hookControlClicks($("sticks"));
+
+$("fnlist").addEventListener("click", e => {
+  const row = e.target.closest(".fn");
+  if (row) selectFn(row.dataset.fn);
+});
+$("fnlist").addEventListener("keydown", e => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const row = e.target.closest(".fn");
+  if (row) { e.preventDefault(); selectFn(row.dataset.fn); }
+});
+$("fnchips").addEventListener("click", e => {
+  const chip = e.target.closest(".chip");
+  if (!chip) return;
+  fnFilter = chip.dataset.f;
+  [...$("fnchips").children].forEach(c => c.setAttribute("aria-pressed", String(c === chip)));
+  renderFns();
+});
+
+/* ---- live input ---------------------------------------------------- */
+/* The browser Gamepad API sees the physical sticks AND the vJoy devices, and
+   the two physical sticks have identical ids (the API exposes no serial), so
+   pad order means nothing. Physical pads are identified by asking for a press
+   on each stick in turn - the same trick as spikes/identify_sticks.py. vJoy
+   pads are used for a bonus: with Gremlin running, a press lights the
+   physical control AND the vJoy input it lands on, so the chain moves live. */
+
+let liveOn = false, raf = null;
+let assign = {};          // pad.index -> "LEFT" | "RIGHT"
+let asking = "LEFT";      // which stick we are waiting for, or null when done
+let pressedAtStart = {};  // pad.index -> Set of buttons already down when asking began
+
+const isPhysical = pad => /velocityone|10f5|7055/i.test(pad.id) && !/vjoy|1234.*bead/i.test(pad.id);
+const isVJoy = pad => /vjoy|1234.*bead/i.test(pad.id);
+const pads = () => (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(Boolean);
+
+/* reverse index: vJoy (type, number) -> [[side, id], ...] */
+const VJOY_TO_PHYS = {};
+Object.entries(ROUTED).forEach(([k, [t, n]]) => {
+  const [side, kind, num] = k.split(".");
+  (VJOY_TO_PHYS[t + n] = VJOY_TO_PHYS[t + n] || []).push([side, kind + "." + num]);
+});
+
+function activeInputs(pad) {
+  const buttons = [], axes = [];
+  pad.buttons.forEach((b, i) => { if (b.pressed) buttons.push(i + 1); });
+  pad.axes.forEach((v, i) => { if (Math.abs(v) > 0.5) axes.push(i + 1); });
+  return { buttons, axes };
+}
+
+function status(text) { $("livestatus").textContent = text; }
+
+function poll() {
+  const list = pads();
+  const physical = list.filter(isPhysical);
+  const vjoy = list.filter(isVJoy);
+
+  if (!physical.length) {
+    status(vjoy.length
+      ? "only vJoy visible — HidHide's cloak is hiding the sticks from the browser. " +
+        "Untick 'Enable device hiding' to identify controls; vJoy activity still shows."
+      : "no stick seen yet — press any button on either stick");
+  } else if (asking) {
+    // identify: the first physical pad with a NEW press wins the side being asked for
+    for (const pad of physical) {
+      if (assign[pad.index]) continue;
+      const before = pressedAtStart[pad.index] || new Set();
+      const now = activeInputs(pad).buttons.filter(b => !before.has(b));
+      if (now.length) {
+        assign[pad.index] = asking;
+        asking = asking === "LEFT" ? "RIGHT" : null;
+        if (asking && physical.length === 1) asking = null;  // only one stick present
+        break;
+      }
+    }
+    if (asking) {
+      const done = Object.values(assign);
+      status(`press any button on the ${asking} stick` +
+             (done.length ? `  (${done.join("")} identified)` : ""));
+    } else {
+      status("both sticks identified — press anything. Amber outline = physical, " +
+             "thick outline = the vJoy input it reached");
+    }
+  }
+
+  clearCls("live"); clearCls("live-v");
+
+  for (const pad of physical) {
+    const side = assign[pad.index];
+    if (!side) continue;
+    const { buttons, axes } = activeInputs(pad);
+    buttons.forEach(n => markControl(side, "button." + n, "live"));
+    axes.forEach(n => markControl(side, "axis." + n, "live"));
+  }
+  for (const pad of vjoy) {
+    const { buttons, axes } = activeInputs(pad);
+    buttons.forEach(n => (VJOY_TO_PHYS["button" + n] || []).forEach(([s, id]) => markControl(s, id, "live-v")));
+    axes.forEach(n => (VJOY_TO_PHYS["axis" + n] || []).forEach(([s, id]) => markControl(s, id, "live-v")));
+  }
+  raf = requestAnimationFrame(poll);
+}
+
+function startIdentify() {
+  assign = {}; asking = "LEFT"; pressedAtStart = {};
+  // remember what is already held down so a resting trigger does not count
+  pads().filter(isPhysical).forEach(pad => {
+    pressedAtStart[pad.index] = new Set(activeInputs(pad).buttons);
+  });
+}
+
+$("live").addEventListener("click", () => {
+  liveOn = !liveOn;
+  $("live").setAttribute("aria-pressed", String(liveOn));
+  if (!liveOn) {
+    cancelAnimationFrame(raf); raf = null;
+    clearCls("live"); clearCls("live-v");
+    status("off — turn on and squeeze a control to identify it");
+    return;
+  }
+  if (!navigator.getGamepads) {
+    status("this browser has no Gamepad API");
+    liveOn = false; $("live").setAttribute("aria-pressed", "false");
+    return;
+  }
+  startIdentify();
+  status("press any button on the LEFT stick");
+  poll();
+});
+window.addEventListener("gamepadconnected", () => { if (liveOn && !raf) poll(); });
+</script>

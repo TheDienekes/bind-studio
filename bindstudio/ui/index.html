@@ -1,0 +1,1074 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BindStudio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root {
+  --ground:#131110; --surface:#1B1917; --raised:#232019; --sunk:#0F0D0C;
+  --ink:#EDEAE4; --ink-soft:#A8A39B; --ink-faint:#787269;
+  --line:#332E27; --line-soft:#262220;
+  --left:#5FD3E6; --left-soft:#5FD3E61A;
+  --right:#FF9A3C; --right-soft:#FF9A3C1A;
+  --other:#C9A6FF;
+  --crit:#F0705F; --crit-bg:#F0705F1A;
+  --warn:#E0A83C; --warn-bg:#E0A83C16;
+  --ok:#5FC08D;   --ok-bg:#5FC08D16;
+  --focus:#FF9A3C;
+  --f-display:"Chakra Petch","Segoe UI",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  --r:3px;
+}
+* { box-sizing:border-box; }
+html, body { margin:0; background:var(--ground); color:var(--ink); }
+body { font-family:var(--f-body); font-size:14px; line-height:1.45; -webkit-font-smoothing:antialiased;
+       user-select:none; }
+.wrap { padding:16px 18px 30px; display:flex; flex-direction:column; gap:14px; max-width:1400px; margin:0 auto; }
+
+/* top bar ------------------------------------------------------------ */
+.bar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+.brand { font-family:var(--f-display); font-size:20px; font-weight:700; letter-spacing:.02em; }
+.brand small { font-family:var(--f-mono); font-size:11px; color:var(--ink-faint); margin-left:8px; font-weight:400; }
+.pills { display:flex; gap:6px; flex-wrap:wrap; }
+.pill { display:inline-flex; align-items:center; gap:6px; font-family:var(--f-mono); font-size:11.5px;
+        padding:4px 9px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface);
+        color:var(--ink-soft); }
+.pill i { width:8px; height:8px; border-radius:50%; background:var(--ink-faint); flex:none; }
+.pill.on i { background:var(--ok); box-shadow:0 0 6px var(--ok); }
+.pill.bad i { background:var(--crit); }
+.pill i.on-side { background:var(--other); }
+.pill.left i.on-side { background:var(--left); } .pill.right i.on-side { background:var(--right); }
+.spacer { flex:1; }
+
+.switch { display:inline-flex; align-items:center; gap:10px; cursor:pointer; padding:6px 12px 6px 6px;
+          border:1px solid var(--line); border-radius:var(--r); background:var(--surface); }
+.switch .track { width:44px; height:22px; border-radius:11px; background:var(--sunk); position:relative;
+                 border:1px solid var(--line); transition:background .15s; }
+.switch .knob { position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%;
+                background:var(--ink-faint); transition:left .15s, background .15s; }
+.switch[aria-checked="true"] .track { background:var(--ok-bg); border-color:var(--ok); }
+.switch[aria-checked="true"] .knob { left:24px; background:var(--ok); }
+.switch .lbl { font-family:var(--f-display); font-size:12px; font-weight:700; letter-spacing:.1em; }
+.switch[aria-checked="true"] .lbl { color:var(--ok); }
+.fps { font-family:var(--f-mono); font-size:11px; color:var(--ink-faint); min-width:70px; text-align:right; }
+
+/* panels ------------------------------------------------------------- */
+.panel { border:1px solid var(--line); border-radius:var(--r); background:var(--surface); overflow:hidden; }
+.panel > header { padding:8px 14px; border-bottom:1px solid var(--line); background:var(--raised);
+                  display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.panel > header h2 { margin:0; font-family:var(--f-display); font-size:11px; font-weight:600;
+                     letter-spacing:.13em; text-transform:uppercase; color:var(--ink-faint); }
+.panel > header .meta { font-family:var(--f-mono); font-size:11px; color:var(--ink-faint); }
+.body { padding:12px 14px; }
+
+.files { display:grid; grid-template-columns:auto 1fr auto; gap:8px 10px; align-items:center; }
+.files label { font-family:var(--f-display); font-size:11px; font-weight:600; letter-spacing:.1em;
+               text-transform:uppercase; color:var(--ink-faint); }
+.files .path { font-family:var(--f-mono); font-size:12px; color:var(--ink-soft); white-space:nowrap;
+               overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left; }
+.btn { font-family:var(--f-display); font-size:11px; font-weight:600; letter-spacing:.08em;
+       text-transform:uppercase; padding:6px 12px; border:1px solid var(--line); background:var(--surface);
+       color:var(--ink); border-radius:var(--r); cursor:pointer; }
+.btn:hover { border-color:var(--focus); }
+.btn.primary { background:var(--focus); border-color:var(--focus); color:#1a1208; }
+.btn.quiet { color:var(--ink-soft); }
+.btn:disabled { opacity:.45; cursor:default; }
+
+/* profile ------------------------------------------------------------- */
+.prow { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.prow + .prow { margin-top:10px; }
+.prow select { font-family:var(--f-display); font-size:14px; font-weight:600; letter-spacing:.02em;
+               background:var(--sunk); color:var(--ink); border:1px solid var(--line); border-radius:var(--r);
+               padding:6px 10px; min-width:260px; max-width:100%; }
+.prow .path { font-family:var(--f-mono); font-size:12px; color:var(--ink-soft); white-space:nowrap;
+              overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left; flex:1; min-width:120px; }
+.prow label { font-family:var(--f-display); font-size:11px; font-weight:600; letter-spacing:.1em;
+              text-transform:uppercase; color:var(--ink-faint); }
+.tag { display:inline-flex; align-items:center; gap:6px; font-family:var(--f-mono); font-size:11px;
+       padding:3px 8px; border:1px solid var(--line); border-radius:var(--r); color:var(--ink-soft); }
+.tag.game { color:var(--ink); border-color:var(--focus); }
+.tag i { width:7px; height:7px; border-radius:50%; background:var(--ink-faint); }
+.tag.synced { color:var(--ok); border-color:var(--ok); } .tag.synced i { background:var(--ok); }
+.tag.stale, .tag.missing { color:var(--warn); border-color:var(--warn); } .tag.stale i, .tag.missing i { background:var(--warn); }
+.tag.no-folder { color:var(--crit); border-color:var(--crit); } .tag.no-folder i { background:var(--crit); }
+.btn.danger:hover { border-color:var(--crit); color:var(--crit); }
+.namebar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:10px 12px; margin-top:10px;
+           border:1px solid var(--line); border-radius:var(--r); background:var(--raised); }
+.namebar input[type=text] { font-family:var(--f-body); font-size:13px; background:var(--sunk); color:var(--ink);
+           border:1px solid var(--line); border-radius:var(--r); padding:6px 8px; min-width:240px; }
+.namebar select { font-family:var(--f-body); font-size:12px; background:var(--sunk); color:var(--ink);
+           border:1px solid var(--line); border-radius:var(--r); padding:5px 6px; }
+.namebar .what { font-family:var(--f-display); font-size:11px; font-weight:600; letter-spacing:.1em;
+           text-transform:uppercase; color:var(--ink-faint); }
+.namebar .hint { font-size:12px; color:var(--ink-faint); flex-basis:100%; }
+details.adv { margin-top:10px; }
+details.adv summary { cursor:pointer; font-family:var(--f-display); font-size:11px; font-weight:600;
+           letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint); user-select:none; }
+details.adv .files { margin-top:8px; }
+
+/* live ---------------------------------------------------------------- */
+.live { display:grid; grid-template-columns:1fr 1fr; }
+@media (max-width:900px){ .live { grid-template-columns:1fr; } }
+.stick { padding:12px 14px; border-right:1px solid var(--line-soft); }
+.stick:last-child { border-right:0; }
+.stick h3 { margin:0 0 8px; font-family:var(--f-display); font-size:12px; font-weight:700;
+            letter-spacing:.14em; text-transform:uppercase; display:flex; align-items:center; gap:8px; }
+.stick h3 { color:var(--other); }
+.stick[data-side="LEFT"] h3 { color:var(--left); } .stick[data-side="RIGHT"] h3 { color:var(--right); }
+.stick h3 .sub { font-family:var(--f-mono); font-size:10.5px; font-weight:400; color:var(--ink-faint);
+                 letter-spacing:0; text-transform:none; }
+
+.axes { display:grid; grid-template-columns:1fr 1fr; gap:5px 14px; margin-bottom:10px; }
+.axis { display:grid; grid-template-columns:96px 1fr 52px; gap:8px; align-items:center; font-size:12px; }
+.axis .nm { color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.axis .track { height:8px; background:var(--sunk); border:1px solid var(--line); border-radius:4px; position:relative; }
+.axis .fill { position:absolute; top:0; bottom:0; left:50%; width:0; background:var(--ink-faint); border-radius:4px; }
+.stick .fill { background:var(--other); }
+.stick[data-side="LEFT"] .fill { background:var(--left); } .stick[data-side="RIGHT"] .fill { background:var(--right); }
+.axis .val { font-family:var(--f-mono); font-size:11px; color:var(--ink-faint); text-align:right;
+             font-variant-numeric:tabular-nums; }
+.axis.unknown .track { border-style:dashed; } .axis.unknown .val { color:var(--line); }
+.axis, .hatrow, .btns { cursor:pointer; }
+.axis:hover .nm, .hatrow:hover .hatlbl { color:var(--focus); }
+.relearn-hint { font-size:11px; color:var(--ink-faint); margin-top:6px; }
+
+.btns { display:grid; grid-template-columns:repeat(12, 1fr); gap:4px; margin-bottom:10px; }
+.b { aspect-ratio:1; border:1px solid var(--line); border-radius:var(--r); display:flex; align-items:center;
+     justify-content:center; font-family:var(--f-mono); font-size:10px; color:var(--ink-faint); background:var(--sunk); }
+.b.on { color:#1a1208; font-weight:600; }
+.stick .b.on { background:var(--other); border-color:var(--other); }
+.stick[data-side="LEFT"] .b.on { background:var(--left); border-color:var(--left); }
+.stick[data-side="RIGHT"] .b.on { background:var(--right); border-color:var(--right); }
+.b.unknown { border-style:dashed; opacity:.5; }
+
+.hatrow { display:flex; align-items:center; gap:14px; }
+.hat { width:64px; height:64px; position:relative; }
+.hat .seg { position:absolute; left:50%; top:50%; width:12px; height:22px; margin:-31px 0 0 -6px;
+            transform-origin:50% 31px; background:var(--sunk); border:1px solid var(--line); border-radius:3px; }
+.hat .seg.on { background:var(--ink-faint); }
+.stick .hat .seg.on { background:var(--other); }
+.stick[data-side="LEFT"] .hat .seg.on { background:var(--left); }
+.stick[data-side="RIGHT"] .hat .seg.on { background:var(--right); }
+.hat .c { position:absolute; left:50%; top:50%; width:16px; height:16px; margin:-8px; border-radius:50%;
+          background:var(--sunk); border:1px solid var(--line); }
+.hatlbl { font-family:var(--f-mono); font-size:11px; color:var(--ink-faint); }
+
+/* raw report bytes — proof of life before calibration, debugging after */
+.raw { display:flex; flex-wrap:wrap; gap:2px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line-soft); }
+.raw span { font-family:var(--f-mono); font-size:9.5px; color:var(--ink-faint); background:var(--sunk);
+            border:1px solid var(--line-soft); border-radius:2px; padding:1px 3px; min-width:22px; text-align:center; }
+.raw span.chg { color:var(--ink); border-color:var(--ink-faint); }
+.stick[data-side="LEFT"] .raw span.chg { color:var(--left); border-color:var(--left); }
+.stick[data-side="RIGHT"] .raw span.chg { color:var(--right); border-color:var(--right); }
+.raw .lbl { font-family:var(--f-mono); font-size:10px; color:var(--ink-faint); width:100%; margin-bottom:2px; border:0; background:none; text-align:left; }
+.needcal { padding:10px 14px; border-bottom:1px solid var(--line-soft); background:var(--warn-bg); color:var(--warn); font-size:13px; }
+.needcal b { font-family:var(--f-display); letter-spacing:.05em; }
+
+/* vjoy out ----------------------------------------------------------- */
+.vout { display:grid; grid-template-columns:1.2fr 1fr auto; gap:16px; align-items:start; }
+@media (max-width:900px){ .vout { grid-template-columns:1fr; } }
+.vout .axes { grid-template-columns:1fr 1fr; }
+.vdev + .vdev { margin-top:12px; padding-top:12px; border-top:1px solid var(--line-soft); }
+.vdev h3 { margin:0 0 8px; font-family:var(--f-display); font-size:12px; font-weight:700; letter-spacing:.08em;
+           text-transform:uppercase; display:flex; align-items:center; gap:10px; }
+.vdev h3 .sub { font-family:var(--f-mono); font-size:10.5px; font-weight:400; color:var(--ink-faint); text-transform:none; letter-spacing:0; }
+.vdev[data-side="LEFT"] h3 { color:var(--left); } .vdev[data-side="RIGHT"] h3 { color:var(--right); }
+.vdev h3 .btn { margin-left:auto; padding:2px 8px; font-size:10px; }
+.vout .fill { background:var(--ink); }
+.vout .btns { grid-template-columns:repeat(16, 1fr); }
+.vout .b.on { background:var(--ink); border-color:var(--ink); }
+.vout .hat .seg.on { background:var(--ink); }
+
+/* calibration --------------------------------------------------------- */
+.wiz { display:grid; grid-template-columns:1fr auto; gap:14px; align-items:start; }
+.prompt { font-size:15px; font-weight:500; }
+.progress { font-family:var(--f-mono); font-size:11px; color:var(--ink-faint); margin-top:3px; }
+.wizlog { font-family:var(--f-mono); font-size:11px; color:var(--ink-soft); margin-top:8px; white-space:pre-line; }
+.wizbtns { display:flex; gap:6px; }
+
+/* bindings editor ----------------------------------------------------- */
+.bind-table { width:100%; border-collapse:collapse; font-size:12.5px; }
+.bind-table th { text-align:left; font-family:var(--f-display); font-size:10px; font-weight:600;
+                 letter-spacing:.12em; text-transform:uppercase; color:var(--ink-faint);
+                 padding:6px 10px; border-bottom:1px solid var(--line); background:var(--raised);
+                 position:sticky; top:0; }
+.bind-table td { padding:5px 10px; border-bottom:1px solid var(--line-soft); vertical-align:middle; }
+.bind-table tr:hover td { background:var(--raised); }
+.bind-table .side { font-family:var(--f-display); font-size:10px; font-weight:700; letter-spacing:.1em; }
+.bind-table tr[data-side="LEFT"] .side { color:var(--left); } .bind-table tr[data-side="RIGHT"] .side { color:var(--right); }
+.bind-table .mono { font-family:var(--f-mono); font-size:11.5px; color:var(--ink-soft); }
+.bind-table select { font-family:var(--f-body); font-size:12px; background:var(--sunk); color:var(--ink);
+                     border:1px solid var(--line); border-radius:var(--r); padding:3px 6px; max-width:260px; }
+.bind-table .unb { color:var(--warn); font-style:italic; }
+.bind-table .act { white-space:nowrap; }
+.bind-table tr.grp td { background:var(--raised); padding:6px 10px; border-bottom:1px solid var(--line); }
+.bind-table tr.grp:hover td { background:var(--raised); }
+.bind-table td.ctl { white-space:nowrap; }
+.bind-table .rolein { font-family:var(--f-mono); font-size:11.5px; background:var(--sunk); color:var(--ink);
+                      border:1px solid var(--line); border-radius:var(--r); padding:3px 6px; }
+.bind-table .side[data-side="LEFT"] { color:var(--left); } .bind-table .side[data-side="RIGHT"] { color:var(--right); }
+.bind-table select.tgt { font-family:var(--f-mono); font-size:11.5px; max-width:210px; }
+.bind-table select optgroup { font-family:var(--f-display); font-size:10px; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-faint); }
+.bind-table .btn { padding:3px 8px; font-size:10px; }
+.bindwrap { max-height:420px; overflow:auto; }
+.movebar { padding:10px 14px; border-bottom:1px solid var(--line); background:var(--warn-bg); color:var(--warn);
+           display:flex; align-items:center; gap:12px; font-size:13px; }
+.movebar b { font-family:var(--f-display); letter-spacing:.05em; }
+
+/* messages ------------------------------------------------------------ */
+.msg { padding:10px 14px; border-radius:var(--r); font-size:13px; border:1px solid var(--line); }
+.msg.err { border-color:var(--crit); background:var(--crit-bg); color:var(--crit); }
+.msg.warn { border-color:var(--warn); background:var(--warn-bg); color:var(--warn); }
+.msg.note { color:var(--ink-soft); }
+.msg code { font-family:var(--f-mono); font-size:.9em; }
+.hidden { display:none !important; }
+  tr.half td.ctl { padding-left: 1.4em; opacity: .85; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="bar">
+    <div class="brand">BindStudio <small id="version">v0.1</small></div>
+    <div class="pills">
+      <span id="role-pills"></span>
+      <span class="pill" id="p-vjoy"><i></i>vJoy</span>
+      <span class="pill" id="p-layout"><i></i>layout</span>
+    </div>
+    <span class="spacer"></span>
+    <span class="fps" id="fps"></span>
+    <div class="switch" id="toggle" role="switch" aria-checked="false" tabindex="0">
+      <span class="track"><span class="knob"></span></span>
+      <span class="lbl">ENGINE OFF</span>
+    </div>
+  </div>
+
+  <div id="messages"></div>
+
+  <section class="panel">
+    <header><h2>Profile</h2><span class="meta" id="routes-meta"></span>
+      <span class="spacer"></span>
+      <button class="btn primary" id="open-studio" title="The guided app — same engine, same profiles, in a second window">Studio (beta)</button>
+      <button class="btn quiet" id="open-planner">Open planner</button>
+    </header>
+    <div class="body">
+      <div class="prow">
+        <select id="profile-select" title="Which profile the engine runs and the editor edits"></select>
+        <button class="btn quiet" id="prof-new" title="New profile for a game, starting from this stick routing">New</button>
+        <button class="btn quiet" id="prof-clone" title="Copy this profile under a new name">Clone</button>
+        <button class="btn quiet" id="prof-rename">Rename</button>
+        <button class="btn quiet danger" id="prof-delete" title="Moves the profile to profiles/_archive — nothing is destroyed">Delete</button>
+        <button class="btn quiet" id="prof-export" title="Save this profile as a .bindstudio package — routing, binds, layouts; devices by model, no serials">Export…</button>
+        <button class="btn quiet" id="prof-import" title="Import a .bindstudio package as a new profile">Import…</button>
+        <span class="spacer"></span>
+        <button class="btn quiet" id="prof-check" title="Does the game have this file, with DeviceIndex, as the selected preset? Are the vJoy devices right?">Check game</button>
+        <button class="btn quiet" id="prof-pull" title="Bring the game's copy of this preset (edited in-game) into the profile; the profile's current file is kept as a backup">Pull from game</button>
+        <button class="btn primary" id="prof-deploy" title="Copy the binds file into the game's folder">Save to game</button>
+      </div>
+      <div class="prow" id="prof-meta">
+        <span class="tag game" id="prof-game"></span>
+        <span class="tag" id="prof-preset"></span>
+        <span class="tag" id="prof-deploy-status"><i></i><span></span></span>
+        <span class="tag" id="prof-updated"></span>
+      </div>
+      <div class="prow" id="prof-deploy-row">
+        <label title="Where Elite reads its presets from — Save to game copies the binds file here">Game folder</label><span class="path" id="deploy-path"></span>
+        <button class="btn quiet" id="pick-deploy">Change…</button>
+      </div>
+      <div class="namebar hidden" id="checkbar" style="display:block">
+        <span class="what">Game check</span> <button class="btn quiet" style="float:right" onclick="$('checkbar').classList.add('hidden')">Close</button>
+        <div id="check-rows" style="margin-top:8px"></div>
+        <div class="prow" style="margin-top:10px">
+          <label>Preset the game wrote</label>
+          <select id="game-preset"></select>
+          <button class="btn quiet" id="game-analyze" title="Read what Elite recorded when you bound things in-game with each stick: did it give the two vJoy devices different DeviceIndex values?">Analyse</button>
+          <button class="btn primary" id="game-rebase" title="Rebuild this profile's binds on that preset's schema (a 4.0 file the game wrote) - every function stays where it is; legacy 1.x-shaped presets can never carry DeviceIndex">Rebase profile on it</button>
+        </div>
+        <div id="game-analysis" class="mono" style="margin-top:8px;font-size:12px"></div>
+      </div>
+      <div class="namebar hidden" id="importbar">
+        <span class="what">Import package</span>
+        <span id="import-fit" style="font-size:12px"></span>
+        <input type="text" id="import-name" placeholder="new profile name" maxlength="80">
+        <label style="text-transform:none;letter-spacing:0;font-family:var(--f-body);font-size:12px;color:var(--ink-soft)">
+          <input type="checkbox" id="import-layouts" checked> use its layouts for sticks I have not calibrated</label>
+        <button class="btn primary" id="import-ok">Import</button>
+        <button class="btn quiet" id="import-cancel">Cancel</button>
+        <span class="hint" id="import-hint"></span>
+      </div>
+      <div class="namebar hidden" id="namebar">
+        <span class="what" id="namebar-what"></span>
+        <input type="text" id="namebar-name" placeholder="profile name" maxlength="80">
+        <select id="namebar-game" class="hidden"></select>
+        <label id="namebar-keep" class="hidden" style="text-transform:none;letter-spacing:0;font-family:var(--f-body);font-size:12px;color:var(--ink-soft)">
+          <input type="checkbox" id="namebar-keep-cb" checked> keep the game bindings</label>
+        <button class="btn primary" id="namebar-ok">OK</button>
+        <button class="btn quiet" id="namebar-cancel">Cancel</button>
+        <span class="hint" id="namebar-hint"></span>
+      </div>
+      <details class="adv">
+        <summary>Files</summary>
+        <div class="files">
+          <label>Routing table</label><span class="path" id="profile-path"></span>
+          <button class="btn quiet" id="pick-profile">Browse…</button>
+          <label>Game binds</label><span class="path" id="binds-path"></span>
+          <button class="btn quiet" id="pick-binds">Browse…</button>
+          <label></label><span class="path" id="prof-folder" style="direction:ltr"></span>
+          <button class="btn quiet" id="prof-open-folder">Open folder</button>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Live input</h2><span class="meta" id="live-meta">physical sticks, decoded through the learned layout</span></header>
+    <div class="needcal hidden" id="needcal"><b>NO LAYOUT YET</b> — the sticks are connected and reporting (see the byte strip), but the app does not know which bytes are which control. Scroll down and run <b>Calibrate</b> for each stick (about 90 seconds each). Each stick keeps its own layout, because the VelocityOne's orientation setting numbers the base buttons differently per stick; a stick without one borrows the other's.</div>
+    <div class="live" id="live"></div>
+  </section>
+
+  <section class="panel">
+    <header><h2>vJoy output</h2><span class="meta" id="vjoy-meta"></span>
+      <span class="spacer"></span>
+      <button class="btn quiet" id="vjoy-split" title="One vJoy device per stick: every axis and 32 buttons for each. Rewrites the profile; Elite tells the devices apart by DeviceIndex.">Split: one device per stick</button>
+      <button class="btn quiet hidden" id="vjoy-align" title="Physical number = Joy_ number on every stick (after a recalibration moved things)">Renumber vJoy 1:1</button>
+      <button class="btn quiet" id="vjoy-fill" title="Route EVERY physical control to the same number on its vJoy device (button 9 → Joy_9, thumb X → Rx…). Dimmed vJoy buttons = nothing routed to them yet.">Route everything 1:1</button>
+      <button class="btn quiet hidden" id="vjoy-swap" title="The game has the sticks the wrong way round: swap which device is Elite's DeviceIndex 0">Swap Elite indices</button>
+      <button class="btn quiet" id="vjoy-setup" title="Configure vJoy devices 1 and 2 with vJoyConfig.exe (Windows asks for admin)">Set up vJoy…</button>
+      <button class="btn quiet" id="hh-setup" title="HidHide: whitelist this app, hide the physical sticks from every other program (the game only sees vJoy), cloak on. One admin prompt.">Hide sticks from game…</button>
+    </header>
+    <div class="body" id="vout"></div>
+    <div class="meta" id="hh-meta" style="padding:0 12px 8px"></div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Bindings</h2>
+      <span class="meta" id="bind-meta">what each routed control does in Elite — change it here; both files are rewritten together</span>
+      <span class="spacer"></span>
+      <button class="btn quiet" id="bind-refresh">Refresh</button>
+    </header>
+    <div class="movebar hidden" id="movebar"></div>
+    <div class="bindwrap"><table class="bind-table" id="bind-table"></table></div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Devices</h2>
+      <span class="meta" id="dev-meta">every game controller this PC has shown the app — ids remembered so a throttle or wheel is one click to add</span>
+      <span class="spacer"></span>
+      <button class="btn quiet" id="dev-scan">Scan</button>
+    </header>
+    <div class="body bindwrap">
+      <table class="bind-table" id="dev-table"><tr><td class="unb">Scan to list controllers.</td></tr></table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header><h2>Calibrate layout</h2>
+      <span class="meta">learn where each control lives in the stick's report — once per model</span>
+      <span class="spacer"></span>
+      <span id="cal-buttons"></span>
+    </header>
+    <div class="body wiz hidden" id="wiz">
+      <div>
+        <div class="prompt" id="wiz-prompt"></div>
+        <div class="progress" id="wiz-progress"></div>
+        <div class="wizlog" id="wiz-log"></div>
+      </div>
+      <div class="wizbtns">
+        <button class="btn primary" id="wiz-next">Continue</button>
+        <button class="btn" id="wiz-skip">Skip</button>
+        <button class="btn quiet" id="wiz-cancel">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+/* Naming mirrors hosas/names.py: physical = "Axis 2 · stick fwd/back" / "Btn 5 · A · left cluster";
+   Elite side = the key Elite shows, "Joy_YAxis" / "Joy_17" / "Joy_POV1Up". */
+const AXIS_NAMES = {1:"stick left/right",2:"stick fwd/back",3:"stick twist",4:"thumb X",
+                    5:"thumb Y",6:"lever right",7:"trim wheel",8:"lever left"};
+const VJOY_AXES = ["X","Y","Z","Rx","Ry","Rz","Slider","Dial"];
+const ELITE_AXIS = ["Joy_XAxis","Joy_YAxis","Joy_ZAxis","Joy_RXAxis","Joy_RYAxis","Joy_RZAxis","Joy_UAxis","Joy_VAxis"];
+const ctrlName = (kind, n, label, dir) =>
+  [({axis:"Axis",button:"Btn",hat:"Hat"}[kind] || kind) + " " + n, label || (kind === "axis" ? AXIS_NAMES[n] : ""), dir || ""].filter(Boolean).join(" · ");
+
+/* ---- build the static structure once --------------------------------- */
+function axisRow(name) {
+  const el = document.createElement("div"); el.className = "axis unknown";
+  el.innerHTML = `<span class="nm">${name}</span><span class="track"><span class="fill"></span></span><span class="val">—</span>`;
+  return el;
+}
+function buttonCell(n) {
+  const el = document.createElement("div"); el.className = "b unknown"; el.textContent = n; return el;
+}
+function hat() {
+  const el = document.createElement("div"); el.className = "hat";
+  for (let d = 0; d < 8; d++) {
+    const s = document.createElement("span"); s.className = "seg"; s.style.transform = `rotate(${d*45}deg)`; el.appendChild(s);
+  }
+  const c = document.createElement("span"); c.className = "c"; el.appendChild(c);
+  return el;
+}
+
+const view = { sticks:{}, vjoy:{} };
+
+function buildStick(role, caps) {
+  caps = caps || {};
+  const nAx = caps.axes || 8, nBt = caps.buttons || 24, nHat = caps.hats || 1;
+  const box = document.createElement("div"); box.className = "stick"; box.dataset.side = role;
+  box.innerHTML = `<h3>${esc(role)} <span class="sub" id="sub-${role}"></span></h3>`;
+  const axes = document.createElement("div"); axes.className = "axes";
+  const ax = {};
+  for (let i = 1; i <= nAx; i++) { ax[i] = axisRow(ctrlName("axis", i)); axes.appendChild(ax[i]); }
+  const btns = document.createElement("div"); btns.className = "btns";
+  const bt = {};
+  for (let i = 1; i <= nBt; i++) { bt[i] = buttonCell(i); btns.appendChild(bt[i]); }
+  const hr = document.createElement("div"); hr.className = "hatrow";
+  const h = hat(); const hl = document.createElement("span"); hl.className = "hatlbl"; hl.textContent = nHat ? "Hat 1" : "";
+  if (!nHat) h.style.display = "none";
+  hr.append(h, hl);
+  const hint = document.createElement("div"); hint.className = "relearn-hint";
+  hint.textContent = "click an axis, the hat, or the button grid to relearn just that control";
+  const raw = document.createElement("div"); raw.className = "raw";
+  const rl = document.createElement("span"); rl.className = "lbl"; rl.textContent = "raw report"; raw.appendChild(rl);
+  const rb = [];
+  for (let i = 0; i < 64; i++) { const c = document.createElement("span"); c.textContent = "··"; c.style.display = "none"; raw.appendChild(c); rb.push(c); }
+  box.append(axes, btns, hr, hint, raw);
+  for (let i = 1; i <= nAx; i++) ax[i].addEventListener("click", () => call("relearn", role, "axis", i));
+  hr.addEventListener("click", () => call("relearn", role, "hat", 1));
+  btns.addEventListener("click", () => call("relearn", role, "button", 1));
+  view.sticks[role] = { box, ax, bt, hat:h, hatlbl:hl, raw:rb, lastRaw:"", nAx, nBt };
+  return box;
+}
+
+let vjoySig = "";
+function buildVJoy(devices) {
+  // devices: [{device, roles, elite_index}] from state; default a single device 1
+  devices = (devices && devices.length) ? devices : [{ device: 1, roles: ["LEFT", "RIGHT"], elite_index: 0 }];
+  const sig = JSON.stringify(devices.map(d => [d.device, d.roles]));
+  if (sig === vjoySig) return;
+  vjoySig = sig;
+  const root = $("vout"); root.innerHTML = "";
+  view.vjoy = {};
+  for (const d of devices) {
+    const block = document.createElement("div"); block.className = "vdev";
+    block.dataset.side = (d.roles || []).length === 1 ? d.roles[0] : "";
+    const who = (d.roles || []).length ? `${d.roles.join(" + ")} stick` : "unused";
+    block.innerHTML = `<h3>vJoy ${d.device} <span class="sub">${who} · Elite DeviceIndex ${d.elite_index} · <span id="vdev-status-${d.device}"></span></span>
+      <button class="btn quiet" title="Hold Joy_1 of this device for 6 s. Open Elite's binding capture first ('press a key'), touch nothing physical: the game records THIS vJoy device — Analyse the preset afterwards to see the DeviceIndex it got" onclick="call('vjoy_pulse', ${d.device}).then(r => { if (r && r.error) showMsg('warn', r.error); else showMsg('note', 'vJoy ${d.device}: Joy_1 held for 6 s — the game\'s capture should have taken it'); })">Identify</button></h3>
+      <div class="msg warn hidden" id="vdev-warn-${d.device}" style="margin-bottom:8px"></div>`;
+    const grid = document.createElement("div"); grid.className = "vout";
+    // Two columns that mean something: X/Y/Z/Slider and Rx/Ry/Rz/Dial.
+    const axes = document.createElement("div"); axes.className = "axes"; axes.style.gridAutoFlow = "column";
+    axes.style.gridTemplateRows = "repeat(4, auto)";
+    const ax = {};
+    for (const i of [1, 2, 3, 7, 4, 5, 6, 8]) { ax[i] = axisRow(`${VJOY_AXES[i-1]} · ${ELITE_AXIS[i-1]}`); axes.appendChild(ax[i]); }
+    const btns = document.createElement("div"); btns.className = "btns";
+    const bt = {};
+    for (let i = 1; i <= 32; i++) { bt[i] = buttonCell(i); bt[i].title = `Joy_${i} — dimmed = no physical control routed here (Route everything 1:1 fixes that)`; btns.appendChild(bt[i]); }
+    const hats = document.createElement("div"); hats.style.display = "flex"; hats.style.gap = "14px";
+    const hv = {};
+    for (let i = 1; i <= 2; i++) {
+      const wrapEl = document.createElement("div"); wrapEl.style.textAlign = "center";
+      const h = hat(); const l = document.createElement("div"); l.className = "hatlbl"; l.textContent = `POV ${i}`;
+      wrapEl.append(h, l); hats.appendChild(wrapEl); hv[i] = h;
+    }
+    grid.append(axes, btns, hats);
+    block.appendChild(grid);
+    root.appendChild(block);
+    view.vjoy[d.device] = { ax, bt, hv, hats };
+  }
+}
+
+/* ---- rendering --------------------------------------------------------- */
+function setAxis(row, v) {
+  const fill = row.querySelector(".fill"), val = row.querySelector(".val");
+  if (v === undefined || v === null) { row.classList.add("unknown"); fill.style.width = "0"; val.textContent = "—"; return; }
+  row.classList.remove("unknown");
+  const pct = v * 50;  // -1..1 -> -50..50 from centre
+  fill.style.left = pct < 0 ? `${50 + pct}%` : "50%";
+  fill.style.width = `${Math.abs(pct)}%`;
+  val.textContent = (v >= 0 ? "+" : "") + v.toFixed(3);
+}
+function setButton(cell, v) {
+  if (v === undefined) { cell.classList.add("unknown"); cell.classList.remove("on"); return; }
+  cell.classList.remove("unknown"); cell.classList.toggle("on", !!v);
+}
+function setHat(h, d) {
+  [...h.querySelectorAll(".seg")].forEach((s, i) => s.classList.toggle("on", d === i));
+}
+
+function render(s) {
+  if (!s || s.error) { showMsg("err", s ? s.error : "no state"); return; }
+  // pills + one live panel per configured role
+  const roles = ensureRoles(s);
+  for (const role of roles) {
+    const st = s.sticks[role]; const p = $("p-" + role);
+    if (!p) continue;
+    const ok = st && st.connected;
+    p.classList.toggle("on", ok); p.classList.toggle("bad", !ok);
+    p.title = ok ? `${st.reports} reports` : (s.stick_errors[role] || "not visible");
+    const v = view.sticks[role];
+    if (!v) continue;
+    const labels = (s.labels || {})[role] || {};
+    const orient = (s.orientation || {})[role];
+    const lay = (s.layouts || {})[role];
+    $("sub-" + role).textContent = (ok ? `${st.reports} reports` : (s.stick_errors[role] || "not visible"))
+      + (orient ? ` · orientation ${orient}` : "")
+      + (lay && !lay.own && lay.axes ? " · layout borrowed — tap this stick's buttons to number them" : "");
+    for (let i = 1; i <= v.nBt; i++) v.bt[i].title = ctrlName("button", i, labels["button." + i]);
+    for (let i = 1; i <= v.nAx; i++) {
+      const endless = ((st && st.endless) || s.endless || []).includes(i);
+      const nm = v.ax[i].querySelector(".nm");
+      nm.textContent = ctrlName("axis", i, labels["axis." + i]) + (endless ? " ∞" : "");
+      nm.title = endless ? "endless encoder — shows movement per report; its vJoy axis is scrolled, not positioned" : "";
+      if (endless && st && st.deltas && st.deltas[String(i)] !== undefined) {
+        // movement, amplified so a hand-scroll is visible; value = fraction of a turn per report
+        const d = st.deltas[String(i)];
+        setAxis(v.ax[i], Math.max(-1, Math.min(1, d * 40)));
+        v.ax[i].querySelector(".val").textContent = (d >= 0 ? "+" : "") + d.toFixed(4) + "/r";
+      } else {
+        setAxis(v.ax[i], st ? st.axes[String(i)] : undefined);
+      }
+    }
+    for (let i = 1; i <= v.nBt; i++) setButton(v.bt[i], st ? st.buttons[String(i)] : undefined);
+    setHat(v.hat, st ? st.hats["1"] : null);
+    const hex = (st && st.raw) || "";
+    const n = hex.length / 2;
+    for (let i = 0; i < 64; i++) {
+      const c = v.raw[i];
+      if (i >= n) { c.style.display = "none"; continue; }
+      c.style.display = "";
+      const b = hex.substr(i * 2, 2);
+      c.textContent = b;
+      c.classList.toggle("chg", v.lastRaw.substr(i * 2, 2) !== b && v.lastRaw.length > 0);
+    }
+    v.lastRaw = hex;
+  }
+  $("needcal").classList.toggle("hidden", s.layout.axes > 0 || !!s.calibration);
+  $("p-vjoy").classList.toggle("on", !s.vjoy_error); $("p-vjoy").classList.toggle("bad", !!s.vjoy_error);
+  $("p-vjoy").title = s.vjoy_error || (s.vjoy_info ? `device ${s.vjoy_info.device} ${s.vjoy_info.status} · ${s.vjoy_info.buttons} buttons · driver ${s.vjoy_info.driver}` : "");
+  const layoutOk = s.layout.axes > 0;
+  $("p-layout").classList.toggle("on", layoutOk); $("p-layout").classList.toggle("bad", !layoutOk);
+  $("p-layout").title = Object.entries(s.layouts || {}).map(([r, l]) => `${r}: ${l.axes} axes · ${l.buttons} buttons · ${l.hats} hats${l.own ? "" : " (borrowed — calibrate this stick)"}`).join("\n") || "no layout";
+  const partial = layoutOk && (s.layout.axes < 8 || s.layout.hats < 1 || s.layout.buttons < 24);
+  $("p-layout").lastChild.textContent = !layoutOk ? "no layout" : partial
+    ? `layout ${s.layout.axes}/8 ax · ${s.layout.hats}/1 hat` : "layout";
+  $("p-layout").classList.toggle("bad", !layoutOk);
+  if (partial) { $("p-layout").classList.remove("on"); }
+
+  // toggle
+  $("toggle").setAttribute("aria-checked", String(!!s.enabled));
+  $("toggle").querySelector(".lbl").textContent = s.enabled ? "ENGINE ON" : "ENGINE OFF";
+  $("fps").textContent = s.enabled ? `${s.fps} fps` : "";
+
+  // profile
+  renderProfile(s);
+  $("profile-path").textContent = s.profile || ""; $("binds-path").textContent = s.binds || "(none — routing only)";
+  const j = s.join || {};
+  $("routes-meta").textContent = j.error ? j.error :
+    `${s.routes} routes · ${j.chains ?? "?"} chains · ${j.wasted ?? "?"} unbound · ${j.dead ?? "?"} dead`;
+
+  // vjoy out — one block per device
+  buildVJoy(s.vjoy_devices);
+  const outs = s.vjoys || { "1": s.vjoy };
+  for (const d of (s.vjoy_devices || [{ device: 1 }])) {
+    const v = view.vjoy[d.device]; if (!v) continue;
+    const o = outs[String(d.device)] || { axes: {}, buttons: {}, povs: {} };
+    for (let i = 1; i <= 8; i++) setAxis(v.ax[i], s.enabled ? o.axes[String(i)] : undefined);
+    for (let i = 1; i <= 32; i++) setButton(v.bt[i], s.enabled ? o.buttons[String(i)] : undefined);
+    const npov = d.info ? d.info.povs : 2;
+    for (let i = 1; i <= 2; i++) { v.hv[i].parentElement.style.display = i <= npov ? "" : "none"; setHat(v.hv[i], s.enabled ? o.povs[String(i)] : null); }
+    const st = $(`vdev-status-${d.device}`);
+    if (st) st.textContent = d.info
+      ? `${d.info.status} · ${d.info.axes.length} axes · ${d.info.buttons} buttons · ${d.info.povs} POV${d.info.povs === 1 ? "" : "s"}`
+      : (s.vjoy_error ? "driver not loaded" : "not configured — Set up vJoy…");
+    const warn = $(`vdev-warn-${d.device}`);
+    if (warn) {
+      const msgs = [];
+      if (d.mismatch) msgs.push(d.mismatch);
+      if (d.twin) msgs.push(`identical to vJoy ${d.twin.filter(x => x !== d.device).join(", ")} — Elite will merge them into one device. Give device ${Math.max(...d.twin)} 31 buttons (vJoyConf) or run Set up vJoy…`);
+      warn.textContent = msgs.join("  ·  ");
+      warn.classList.toggle("hidden", !msgs.length);
+    }
+    const nb = d.want ? d.want.buttons : 32;
+    for (let i = 1; i <= 32; i++) v.bt[i].style.display = i <= nb ? "" : "none";
+  }
+  const multi = (s.vjoy_devices || []).length > 1;
+  $("vjoy-meta").textContent = s.vjoy_error ? s.vjoy_error
+    : (multi ? "one device per stick — Elite tells them apart by DeviceIndex, as long as their capabilities differ (32 vs 31 buttons)" : "one shared device — 8 axes and 32 buttons for both sticks together");
+  $("vjoy-split").classList.toggle("hidden", multi);
+  $("vjoy-swap").classList.toggle("hidden", !multi);
+  $("vjoy-align").classList.toggle("hidden", !multi);
+
+  // calibration
+  const cal = s.calibration;
+  $("wiz").classList.toggle("hidden", !cal);
+  document.querySelectorAll("#cal-buttons .btn").forEach(b => b.disabled = !!cal);
+  if (cal) {
+    $("wiz-prompt").textContent = `${cal.role}: ${cal.prompt}`;
+    const how = cal.collect
+      ? `${cal.progress || "0 buttons seen"} — finishes by itself; Continue if some do not exist`
+      : cal.auto
+      ? (cal.armed ? "captures by itself once you hold it steady — no need to click" : "let go of everything…")
+      : `${cal.samples} samples captured — click Continue when done`;
+    $("wiz-progress").textContent = `step ${cal.index + 1} of ${cal.total} · ${how}`;
+    $("wiz-log").textContent = cal.log.join("\n");
+    $("wiz-next").textContent = cal.auto ? "Capture now" : cal.collect ? "That's all of them" : "Continue";
+  }
+
+  // messages
+  const msgs = [];
+  if (s.error) msgs.push(["err", s.error]);
+  if (s.vjoy_error) msgs.push(["warn", `vJoy: ${s.vjoy_error}`]);
+  const missing = ["LEFT", "RIGHT"].filter(r => !(s.sticks[r] && s.sticks[r].connected));
+  if (missing.length) msgs.push(["warn",
+    `${missing.join(" and ")} stick not visible. If it is plugged in, HidHide's cloak is on and this app is not whitelisted — untick "Enable device hiding" then Reconnect, or whitelist the real process image (Task Manager › Details › right-click › Open file location; for Store Python that is C:\\Program Files\\WindowsApps\\PythonSoftwareFoundation.Python.3.11_…\\python3.11.exe — the path changes when the Store updates Python; the exe from build-exe.cmd does not move). <button class="btn quiet" onclick="call('reconnect')">Reconnect</button>`]);
+  if (!layoutOk && !cal) msgs.push(["note",
+    "No layout learned yet. Run <b>Calibrate</b> once — a couple of minutes of moving each control — and the engine can decode the sticks. Both sticks are the same model, so one calibration serves both."]);
+  renderMsgs(msgs);
+}
+
+function renderMsgs(list) {
+  $("messages").innerHTML = list.map(([k, t]) => `<div class="msg ${k}">${t}</div>`).join("");
+}
+function showMsg(kind, text) { renderMsgs([[kind, text]]); }
+
+/* ---- bindings editor --------------------------------------------------- */
+let bindData = null, moving = null, capTimer = null;
+
+function fnOptions(kind, current) {
+  const want = kind === "axis" ? "axis" : "digital";          // an axis END is passed as "button"
+  const opts = [`<option value="">— unbound —</option>`];
+  const cats = bindData.categories || [];
+  const byCat = {};
+  for (const f of bindData.functions) {
+    if (f.kind !== want) continue;
+    (byCat[f.category] = byCat[f.category] || []).push(f);
+  }
+  for (const cat of [...cats, ...Object.keys(byCat).filter(c => !cats.includes(c))]) {
+    if (!byCat[cat]) continue;
+    opts.push(`<optgroup label="${esc(cat)}">`);
+    for (const f of byCat[cat])
+      opts.push(`<option value="${esc(f.name)}" title="${esc(f.name)}" ${f.name === current ? "selected" : ""}>${esc(f.label)}</option>`);
+    opts.push(`</optgroup>`);
+  }
+  return opts.join("");
+}
+
+const KIND_ORDER = { axis: 0, hat: 1, button: 2 };
+const HALF_ORDER = { "": 0, Pos: 1, Neg: 2 };                 // an axis, then its two ends as buttons
+const ELITE_AXES = ["Joy_XAxis","Joy_YAxis","Joy_ZAxis","Joy_RXAxis","Joy_RYAxis","Joy_RZAxis","Joy_UAxis","Joy_VAxis"];
+/* "Elite sees" is editable: pick another Joy_ number on this stick's device; taken ones swap. */
+function targetPicker(r) {
+  if (r.direction || r.half) return esc(r.sees || r.key || "");      // hat directions / axis halves follow their parent
+  const lim = bindData.limits || { axis: 8, button: 32, hat: 4 };
+  const max = r.kind === "axis" ? 8 : r.kind === "hat" ? ((bindData.povs || {})[String(r.device)] || 1) : lim.button;
+  const taken = (bindData.taken || {})[`${r.device}.${r.kind}`] || {};
+  const multi = (bindData.devices || []).length > 1;
+  const keyOf = n => r.kind === "axis" ? ELITE_AXES[n - 1] : r.kind === "hat" ? `Joy_POV${n}` : `Joy_${n}`;
+  const opts = [];
+  for (let n = 1; n <= max; n++) {
+    const who = taken[String(n)];
+    const label = keyOf(n) + (who && n !== r.target ? ` — swap with ${who}` : "");
+    opts.push(`<option value="${n}" ${n === r.target ? "selected" : ""}>${esc(label)}</option>`);
+  }
+  return `<select class="tgt" title="Which vJoy input this control drives${multi ? " on vJoy " + r.device : ""}" onchange="call('set_target','${r.role}','${r.kind}',${r.number},this.value).then(s => { if (s && s.note) showMsg('ok', s.note); refreshBindings(); })">${opts.join("")}</select>${multi ? `<span class="mono"> · vJoy ${r.device}</span>` : ""}`;
+}
+function renderBindings() {
+  if (!bindData || bindData.error) { $("bind-table").innerHTML = `<tr><td class="unb">${bindData ? bindData.error : "…"}</td></tr>`; return; }
+  const rows = bindData.rows.slice().sort((a, b) =>
+    (a.role === b.role ? 0 : a.role === "RIGHT" ? -1 : 1)
+    || (KIND_ORDER[a.kind] - KIND_ORDER[b.kind]) || a.number - b.number
+    || (HALF_ORDER[a.half || ""] - HALF_ORDER[b.half || ""])
+    || (a.direction || "").localeCompare(b.direction || ""));
+  const multi = (bindData.devices || []).length > 1;
+  const html = [`<tr><th>Control</th><th title="The name Elite shows for this input${multi ? " · which vJoy device" : ""}">Elite sees</th><th>Game function</th><th title="Elite's Inverted flag for this axis">Inv</th><th></th></tr>`];
+  let side = null;
+  for (const r of rows) {
+    if (r.role !== side) {
+      side = r.role;
+      html.push(`<tr class="grp" data-side="${side}"><td colspan="5"><span class="side">${side} STICK</span></td></tr>`);
+    }
+    const cur = r.functions[0] || "";
+    const dir = r.direction ? `'${r.direction}'` : "null";
+    const half = r.half ? `'${r.half}'` : "null";
+    const extra = r.functions.length > 1 ? ` <span class="mono" title="${esc(r.functions.slice(1).join(", "))}">+${r.functions.length - 1}</span>` : "";
+    const ctl = esc(r.control || ctrlName(r.kind, r.number, r.label, r.direction));
+    html.push(`<tr data-side="${r.role}" class="${r.half ? "half" : ""}">
+      <td class="ctl" title="${r.half ? "This end of the axis pressed past half-way acts as a button in Elite (" + esc(r.sees || r.key) + "); the analogue function above keeps working" : ""}">${r.half ? "↳ " : ""}${ctl}</td>
+      <td class="mono">${targetPicker(r)}</td>
+      <td>${bindData.has_binds === false
+            ? `<span class="mono">bind ${esc(r.sees || r.key)} in-game</span>`
+            : `<select title="${esc(cur)}" onchange="call('set_function','${r.role}','${r.kind}',${r.number},this.value,${dir},${half}).then(()=>refreshBindings())">${fnOptions(r.half ? "button" : r.kind, cur)}</select>`}${extra}</td>
+      <td class="act">${r.kind === "axis" && cur && !r.half
+        ? `<input type="checkbox" ${r.inverted ? "checked" : ""} title="Invert in Elite" onchange="call('set_inverted','${r.role}','${r.kind}',${r.number},this.checked).then(()=>refreshBindings())">`
+        : ""}</td>
+      <td class="act">${r.half ? "" : `<button class="btn quiet" onclick="startMove('${r.role}','${r.kind}',${r.number},'${(r.function_labels && r.function_labels[0] || cur || "this control").replace(/'/g, "")}')">Move…</button>`}</td>
+    </tr>`);
+  }
+  $("bind-table").innerHTML = html.join("");
+  $("bind-meta").textContent = bindData.has_binds === false
+    ? `${bindData.rows.length} routed controls — this profile has no game binds file: the game sees vJoy directly, bind these keys inside the game`
+    : `${bindData.rows.length} routed controls · ${bindData.free_buttons.length} vJoy button slots free — change a function here; both files are rewritten and the engine reloads`;
+}
+
+async function refreshBindings() {
+  const a = api(); if (!a) return;
+  try { bindData = await a.bindings(); } catch (e) { bindData = { error: String(e) }; }
+  renderBindings();
+}
+
+async function startMove(role, kind, number, what) {
+  moving = { role, kind, number, what };
+  $("movebar").classList.remove("hidden");
+  $("movebar").innerHTML = `<b>MOVE</b> <span>Press the ${kind} you want <b>${what}</b> on (either stick) … or</span>
+    <button class="btn" onclick="cancelMove()">Cancel</button>`;
+  await call("capture_start");
+  capTimer = setInterval(pollMove, 60);
+}
+
+async function pollMove() {
+  const a = api(); if (!a || !moving) return;
+  const r = await a.capture_poll();
+  if (!r || !r.found) return;
+  const f = r.found;
+  if (f.kind !== moving.kind) {
+    $("movebar").innerHTML = `<b>MOVE</b> <span>That was a ${f.kind}; ${moving.what} is a ${moving.kind}. Press a ${moving.kind}, or</span>
+      <button class="btn" onclick="cancelMove()">Cancel</button>`;
+    await call("capture_start");   // re-baseline so the same press is not reported again
+    return;
+  }
+  clearInterval(capTimer); capTimer = null;
+  const src = moving; moving = null;
+  $("movebar").innerHTML = `<b>MOVE</b> <span>${src.what} → ${f.role} ${f.kind} ${f.number} … writing both files</span>`;
+  await call("capture_stop");
+  const res = await call("move_route", src.role, src.kind, src.number, f.role, f.kind, f.number);
+  $("movebar").classList.add("hidden");
+  if (res && res.error) showMsg("err", res.error);
+  refreshBindings();
+}
+
+function cancelMove() {
+  if (capTimer) clearInterval(capTimer);
+  capTimer = null; moving = null;
+  call("capture_stop");
+  $("movebar").classList.add("hidden");
+}
+$("bind-refresh").addEventListener("click", refreshBindings);
+
+/* ---- profiles ---------------------------------------------------------- */
+let profileSig = "";
+function renderProfile(s) {
+  const info = s.profile_info, list = s.profiles || [];
+  const sig = JSON.stringify([list.map(p => p.name), info && info.name]);
+  if (sig !== profileSig) {                       // rebuild the dropdown only when it changed
+    profileSig = sig;
+    $("profile-select").innerHTML = list.map(p =>
+      `<option value="${esc(p.name)}" ${info && p.name === info.name ? "selected" : ""}>${esc(p.name)} — ${esc(p.game_label)}</option>`).join("")
+      || `<option>(no profiles)</option>`;
+  }
+  const gameSel = $("namebar-game");
+  if (!gameSel.options.length && (s.games || []).length)
+    gameSel.innerHTML = s.games.map(g => `<option value="${g.id}">${esc(g.label)}</option>`).join("");
+  if (!info) {
+    $("prof-game").textContent = s.profile_error ? "profile store error: " + s.profile_error : "no profile";
+    ["prof-preset", "prof-updated"].forEach(id => $(id).classList.add("hidden"));
+    $("prof-deploy-status").classList.add("hidden"); $("prof-deploy-row").classList.add("hidden");
+    $("prof-deploy").disabled = true;
+    return;
+  }
+  $("prof-game").textContent = info.game_label;
+  $("prof-preset").classList.toggle("hidden", !info.preset);
+  $("prof-preset").textContent = info.preset ? `in-game preset: ${info.preset}` : "";
+  const ds = info.deploy_status || {};
+  const tag = $("prof-deploy-status");
+  tag.className = "tag " + (ds.code || "");
+  tag.classList.remove("hidden");
+  tag.querySelector("span").textContent = ds.text || "";
+  $("prof-updated").classList.toggle("hidden", !info.updated_age);
+  $("prof-updated").textContent = info.updated_age ? `edited ${info.updated_age}` : "";
+  $("prof-deploy-row").classList.toggle("hidden", !info.has_binds);
+  $("deploy-path").textContent = info.deploy_to || (info.deploy_hint ? `not set — the folder Elite reads presets from; usually ${info.deploy_hint} (not found on this PC yet — Change… to pick it)` : "");
+  $("deploy-path").title = info.deploy_to || "";
+  $("prof-deploy").disabled = !info.has_binds || ds.code === "no-folder";
+  $("prof-pull").disabled = ds.code !== "stale";
+  $("prof-pull").title = ds.code === "stale" ? "The game's copy differs (you bound things in-game?) — bring those changes into this profile"
+                       : "Enabled when the game folder holds a different version of this preset";
+  $("prof-deploy").textContent = ds.code === "synced" ? "Saved to game ✓" : "Save to game";
+  $("prof-folder").textContent = info.folder || "";
+  $("prof-delete").disabled = (s.profiles || []).length < 2;
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+let nameMode = null;
+function openNamebar(mode) {
+  nameMode = mode;
+  const info = lastState && lastState.profile_info;
+  const cur = info ? info.name : "";
+  $("namebar-what").textContent = { new: "New profile", clone: "Clone as", rename: "Rename to" }[mode];
+  $("namebar-name").value = mode === "rename" ? cur : (mode === "clone" ? cur + " copy" : "");
+  $("namebar-game").classList.toggle("hidden", mode !== "new");
+  $("namebar-keep").classList.toggle("hidden", mode !== "new");
+  $("namebar-hint").textContent = {
+    new: "Starts from this profile's stick routing. Elite profiles get a binds file (keep or empty the game bindings); other games are routing-only — bind vJoy inside the game.",
+    clone: "Everything is copied; the in-game preset name follows the new name.",
+    rename: "Folder, binds file and in-game preset name all follow. Re-select the preset in Elite afterwards.",
+  }[mode];
+  $("namebar").classList.remove("hidden");
+  $("namebar-name").focus(); $("namebar-name").select();
+}
+function closeNamebar() { nameMode = null; $("namebar").classList.add("hidden"); }
+async function submitNamebar() {
+  const name = $("namebar-name").value.trim();
+  if (!name) return;
+  let s = null;
+  if (nameMode === "new") s = await call("profile_new", name, $("namebar-game").value, $("namebar-keep-cb").checked);
+  else if (nameMode === "clone") s = await call("profile_clone", name);
+  else if (nameMode === "rename") s = await call("profile_rename", name);
+  if (s && !s.error) { closeNamebar(); refreshBindings(); }
+}
+$("prof-check").addEventListener("click", async () => {
+  const a = api(); if (!a) return;
+  const r = await a.game_check();
+  if (!r || r.error) { showMsg("err", r ? r.error : "no reply"); return; }
+  $("check-rows").innerHTML = r.checks.map(c => {
+    const mark = c.ok === true ? `<span class="tag synced"><i></i>ok</span>` : c.ok === false ? `<span class="tag stale"><i></i>fix</span>` : `<span class="tag"><i></i>info</span>`;
+    return `<div style="display:flex;gap:10px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line-soft)">${mark}<b style="min-width:220px">${esc(c.what)}</b><span class="mono">${esc(c.detail)}</span>${c.fix ? `<span style="color:var(--warn)">→ ${esc(c.fix)}</span>` : ""}</div>`;
+  }).join("");
+  $("checkbar").classList.remove("hidden");
+  const pr = await a.game_presets();
+  $("game-preset").innerHTML = (pr && pr.presets || []).map(x => `<option value="${esc(x.file)}">${esc(x.file)} · ${x.modified}</option>`).join("") || `<option value="">(none)</option>`;
+});
+$("game-rebase").addEventListener("click", async () => {
+  const f = $("game-preset").value; if (!f) return;
+  const s = await call("profile_rebase", f);
+  if (s && s.note) showMsg("ok", s.note);
+  refreshBindings();
+});
+$("game-analyze").addEventListener("click", async () => {
+  const a = api(); if (!a) return;
+  const f = $("game-preset").value; if (!f) return;
+  const r = await a.game_analyze(f);
+  if (!r || r.error) { showMsg("err", r ? r.error : "no reply"); return; }
+  const roles = Object.entries(r.per_role || {}).map(([role, counts]) => `${role}-stick functions → DeviceIndex ${Object.entries(counts).map(([i, n]) => `${i} (×${n})`).join(", ")}`).join("<br>");
+  const sample = (r.rows || []).slice(0, 12).map(x => `${esc(x.label)} = ${esc(x.key)} · idx ${x.index}${x.expected_role ? " · expected " + x.expected_role : ""}`).join("<br>");
+  $("game-analysis").innerHTML = `<b>${esc(r.verdict)}</b> · ${r.total} vJoy bindings · DeviceIndex attribute ${r.has_device_index_attr ? "present" : "ABSENT"} · devices: ${esc((r.devices_in_file || []).join(", "))}<br>${roles}<br><span style="color:var(--ink-faint)">${sample}</span>`
+    + (r.suggestion ? `<br><button class="btn primary" onclick='call("apply_learned_index", ${JSON.stringify(r.suggestion.learned)}).then(s => { if (s && s.note) showMsg("ok", s.note); })'>Use the game's mapping (${esc(Object.entries(r.suggestion.learned).map(([k, v]) => `vJoy ${k} → ${v}`).join(", "))})</button>` : "")
+    + `<br><span style="color:var(--ink-faint)">copy saved to ${esc(r.file)}</span>`;
+});
+let pendingImport = null;
+$("prof-export").addEventListener("click", async () => {
+  const r = await call("profile_export"); if (r && r.note) showMsg("ok", r.note);
+});
+$("prof-import").addEventListener("click", async () => {
+  const a = api(); if (!a) return;
+  const r = await a.package_pick();
+  if (!r || !r.ok) { if (r && r.error) showMsg("err", r.error); return; }
+  pendingImport = r;
+  const m = r.manifest || {};
+  $("import-name").value = m.name || "Imported";
+  $("import-fit").innerHTML = (r.compatible
+      ? `<span class="tag synced"><i></i>${r.matches.length} device${r.matches.length === 1 ? "" : "s"} match</span>`
+      : `<span class="tag stale"><i></i>${r.missing.length} device${r.missing.length === 1 ? "" : "s"} missing</span>`)
+    + ` <span class="mono">${esc((m.game || {}).label || "")}${(m.game || {}).binds_version ? " " + esc(m.game.binds_version) : ""} · needs ${r.vjoy_needed} vJoy device${r.vjoy_needed === 1 ? "" : "s"} (you have ${r.vjoy_have})${m.author ? " · by " + esc(m.author) : ""}</span>`;
+  $("import-hint").textContent = [
+    ...r.matches.map(x => `${x.product || x.package_role} → your ${x.local_role}`),
+    ...r.missing.map(x => `${x.product || x.package_role} (${x.vidpid}) — not on this PC; its routes will be flagged`),
+    m.notes ? "Notes: " + m.notes : "",
+  ].filter(Boolean).join("  ·  ");
+  $("importbar").classList.remove("hidden");
+});
+$("import-cancel").addEventListener("click", () => { pendingImport = null; $("importbar").classList.add("hidden"); });
+$("import-ok").addEventListener("click", async () => {
+  if (!pendingImport) return;
+  const name = $("import-name").value.trim(); if (!name) return;
+  const s = await call("package_import", pendingImport.path, name, $("import-layouts").checked);
+  if (s && !s.error) { $("importbar").classList.add("hidden"); pendingImport = null; if (s.note) showMsg("ok", s.note); refreshBindings(); }
+});
+$("prof-new").addEventListener("click", () => openNamebar("new"));
+$("prof-clone").addEventListener("click", () => openNamebar("clone"));
+$("prof-rename").addEventListener("click", () => openNamebar("rename"));
+$("namebar-ok").addEventListener("click", submitNamebar);
+$("namebar-cancel").addEventListener("click", closeNamebar);
+$("namebar-name").addEventListener("keydown", e => { if (e.key === "Enter") submitNamebar(); if (e.key === "Escape") closeNamebar(); });
+$("profile-select").addEventListener("change", e => call("profile_select", e.target.value).then(() => refreshBindings()));
+let armDelete = 0;
+$("prof-delete").addEventListener("click", async () => {
+  const info = lastState && lastState.profile_info; if (!info) return;
+  if (Date.now() > armDelete) {                    // first click arms, second within 4 s deletes
+    armDelete = Date.now() + 4000;
+    $("prof-delete").textContent = "Really delete?";
+    setTimeout(() => { $("prof-delete").textContent = "Delete"; }, 4000);
+    showMsg("warn", `Click "Really delete?" to move "${info.name}" to profiles\\_archive (nothing is destroyed).`);
+    return;
+  }
+  armDelete = 0; $("prof-delete").textContent = "Delete";
+  const s = await call("profile_delete"); if (s && s.note) showMsg("ok", s.note); refreshBindings();
+});
+$("prof-pull").addEventListener("click", async () => {
+  const s = await call("profile_pull"); if (s && s.note) showMsg(s.note.includes("WARNING") ? "warn" : "ok", s.note); refreshBindings();
+});
+$("prof-deploy").addEventListener("click", async () => {
+  const s = await call("profile_deploy"); if (s && s.note) showMsg("ok", s.note);
+});
+$("pick-deploy").addEventListener("click", () => call("pick_deploy_dir"));
+$("prof-open-folder").addEventListener("click", () => call("open_profile_folder"));
+
+/* ---- devices ----------------------------------------------------------- */
+let devData = null;
+function renderDevices() {
+  if (!devData || devData.error) { $("dev-table").innerHTML = `<tr><td class="unb">${esc(devData ? devData.error : "…")}</td></tr>`; return; }
+  const rows = devData.devices || [];
+  if (!rows.length) { $("dev-table").innerHTML = `<tr><td class="unb">No game controllers seen yet — plug one in and Scan (HidHide cloak off).</td></tr>`; return; }
+  const html = [`<tr><th>Controller</th><th>IDs</th><th>Serial</th><th>Seen</th><th>Role</th><th></th></tr>`];
+  for (const d of rows) {
+    const name = d.nickname ? `${esc(d.nickname)} <span class="mono">(${esc(d.product)})</span>` : esc(d.product || "unnamed");
+    const seen = d.present ? `<span class="tag synced"><i></i>connected</span>` : `<span class="mono">last ${esc((d.last_seen || "").replace("T", " "))}</span>`;
+    const role = d.role ? `<span class="side" data-side="${esc(d.role)}">${esc(d.role)}</span>` : `<span class="unb">not configured</span>`;
+    const act = d.role ? "" :
+      `<input type="text" class="rolein" placeholder="role, e.g. THROTTLE" size="14" id="role-${esc(d.key)}">
+       <button class="btn quiet" onclick="addDevice('${esc(d.key)}')">Add as role</button>`;
+    html.push(`<tr>
+      <td>${name} <button class="btn quiet" title="Nickname" onclick="nickDevice('${esc(d.key)}')">✎</button></td>
+      <td class="mono">${esc(d.vidpid)}${d.manufacturer ? " · " + esc(d.manufacturer) : ""}</td>
+      <td class="mono">${esc(d.serial || "—")}</td>
+      <td>${seen}</td>
+      <td>${role}</td>
+      <td class="act">${act}</td>
+    </tr>`);
+  }
+  $("dev-table").innerHTML = html.join("");
+  $("dev-meta").textContent = `${rows.length} remembered · ${rows.filter(d => d.present).length} connected · next free vJoy device: ${devData.next_vjoy}`;
+}
+async function refreshDevices(scan) {
+  const a = api(); if (!a) return;
+  try { devData = scan ? await a.devices_scan() : await a.devices(); if (scan && devData && !devData.error) devData = await a.devices(); }
+  catch (e) { devData = { error: String(e) }; }
+  renderDevices();
+}
+async function addDevice(key) {
+  const el = document.getElementById("role-" + key); const role = el ? el.value.trim() : "";
+  if (!role) { showMsg("warn", "Give the device a role name first (THROTTLE, WHEEL, PEDALS…)."); return; }
+  const s = await call("device_add", key, role);
+  if (s && s.note) showMsg("ok", s.note);
+  refreshDevices(false); refreshBindings();
+}
+async function nickDevice(key) {
+  const d = (devData && devData.devices || []).find(x => x.key === key); if (!d) return;
+  const nick = window.prompt ? window.prompt("Nickname for " + (d.product || key), d.nickname || "") : null;
+  if (nick === null) return;
+  const a = api(); if (!a) return;
+  devData = await a.device_nickname(key, nick); renderDevices();
+}
+$("dev-scan").addEventListener("click", () => refreshDevices(true));
+
+/* ---- bridge ------------------------------------------------------------ */
+const api = () => (window.pywebview && window.pywebview.api) || null;
+let lastState = null, busy = false;
+
+async function call(name, ...args) {
+  const a = api();
+  if (!a) { showMsg("err", "Not running inside the app. Start it with:  python -m bindstudio"); return null; }
+  try {
+    const s = await a[name](...args);
+    if (s && s.error && Object.keys(s).length === 1) { showMsg("err", `${name}: ${s.error}`); return s; }
+    lastState = s; render(s);
+    if (s && s.calibration_result) $("wiz-log").textContent = (s.calibration.log || []).join("\n") + "\n→ " + s.calibration_result;
+    if (s && s.polarity_note && s.polarity_note.length) {
+      showMsg("ok", "Calibration reconciled — " + s.polarity_note.join(" · ") + ". The game keeps behaving exactly as before.");
+      refreshBindings();
+    }
+    return s;
+  } catch (e) { showMsg("err", `${name}: ${e}`); return null; }
+}
+
+/* Polling is paused while the window is being resized or is hidden, so the
+   renderer is never fighting a re-layout and a state update at once. */
+let pausedUntil = 0;
+window.addEventListener("resize", () => { pausedUntil = Date.now() + 300; });
+
+async function poll() {
+  const a = api();
+  const paused = document.hidden || Date.now() < pausedUntil;
+  if (a && !busy && !paused) {
+    busy = true;
+    try { const s = await a.state(); lastState = s; render(s); } catch (e) { /* window closing */ }
+    busy = false;
+  }
+  setTimeout(poll, paused ? 100 : 40);
+}
+
+$("toggle").addEventListener("click", () => call("toggle", !(lastState && lastState.enabled)));
+$("toggle").addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); $("toggle").click(); } });
+$("pick-profile").addEventListener("click", () => call("pick_profile"));
+$("pick-binds").addEventListener("click", () => call("pick_binds"));
+$("open-planner").addEventListener("click", () => call("open_planner"));
+$("open-studio").addEventListener("click", () => call("open_studio"));
+$("wiz-next").addEventListener("click", () => call("calibrate_next", false));
+$("wiz-skip").addEventListener("click", () => call("calibrate_next", true));
+$("wiz-cancel").addEventListener("click", () => call("calibrate_cancel"));
+document.addEventListener("keydown", e => {
+  if (lastState && lastState.calibration && e.key === "Enter" && e.target === document.body) $("wiz-next").click();
+});
+
+const live = $("live");
+let rolesSig = "";
+function ensureRoles(s) {
+  const roles = s.roles && s.roles.length ? s.roles : ["LEFT", "RIGHT"];
+  const caps = s.caps || {};
+  const sig = JSON.stringify(roles.map(r => [r, caps[r]]));
+  if (sig === rolesSig) return roles;
+  rolesSig = sig;
+  live.innerHTML = ""; view.sticks = {};
+  $("role-pills").innerHTML = roles.map(r =>
+    `<span class="pill ${r.toLowerCase()}" id="p-${r}" data-side="${r}"><i class="on-side"></i>${esc(r)}</span>`).join("");
+  $("cal-buttons").innerHTML = roles.map(r => `<button class="btn" onclick="call('calibrate_start','${r}')">Calibrate ${esc(r)}</button>`).join(" ");
+  for (const r of roles) live.appendChild(buildStick(r, caps[r] || {}));
+  return roles;
+}
+buildVJoy();
+$("vjoy-split").addEventListener("click", async () => {
+  const s = await call("split_vjoy"); if (s && s.note) showMsg("ok", s.note); refreshBindings();
+});
+$("vjoy-fill").addEventListener("click", async () => {
+  const s = await call("fill_vjoy"); if (s && s.note) showMsg("ok", s.note); refreshBindings();
+});
+$("vjoy-align").addEventListener("click", async () => {
+  const s = await call("align_vjoy"); if (s && s.note) showMsg("ok", s.note); refreshBindings();
+});
+$("vjoy-swap").addEventListener("click", async () => {
+  const s = await call("swap_elite_index"); if (s && s.note) showMsg("ok", s.note); refreshBindings();
+});
+async function refreshHidHide() {
+  const el = $("hh-meta"); const st = await call("hidhide_status");
+  if (!st || st.error) { el.textContent = st && st.error ? "HidHide: " + st.error : ""; return; }
+  if (!st.installed) { el.innerHTML = `HidHide <b>not installed</b> — the game will see the physical sticks as well as vJoy (double inputs). Install it from github.com/nefarius/HidHide/releases, then press <i>Hide sticks from game…</i>`; return; }
+  const bits = [];
+  bits.push(st.app_listed ? "this app whitelisted" : "<b>this app NOT whitelisted</b> (it would lose the sticks once the cloak is on)");
+  bits.push(st.all_hidden ? "sticks hidden" : (st.to_hide && st.to_hide.length ? `<b>${st.to_hide.length} stick interface(s) not hidden</b>` : "no matching stick seen by HidHide"));
+  bits.push(st.cloak ? "cloak on" : "<b>cloak off</b>");
+  el.innerHTML = "HidHide: " + bits.join(" · ") + (st.frozen ? "" : " · running from source: whitelisted image is the Python interpreter");
+}
+$("hh-setup").addEventListener("click", async () => {
+  showMsg("note", "HidHide — Windows will ask for admin…");
+  const r = await call("hidhide_setup");
+  if (r && r.ok) { showMsg("ok", r.note || "HidHide configured"); call("reconnect"); }
+  refreshHidHide();
+});
+$("vjoy-setup").addEventListener("click", async () => {
+  showMsg("note", "Configuring vJoy devices 1 and 2 — Windows will ask for admin…");
+  const r = await call("vjoy_setup");
+  if (r && r.ok) { showMsg("ok", (r.note || "vJoy configured") + " Commands: " + (r.commands || []).join("  ·  ")); call("reconnect"); }
+});
+
+window.addEventListener("pywebviewready", async () => { await call("boot"); poll(); refreshBindings(); refreshDevices(false); refreshHidHide(); });
+if (!api()) showMsg("note", "Waiting for the app… If you opened this file in a browser, that is expected: run <code>python -m bindstudio</code> instead.");
+</script>
+</body>
+</html>

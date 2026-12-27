@@ -1,0 +1,38 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+*.spec
+*.egg-info/
+hosas-error.txt
+Thumbs.db
+.DS_Store
+
+# profile store: user state and per-edit backups (the profiles themselves are tracked)
+profiles/active.json
+profiles/_archive/
+profiles/*/archive/
+
+# installer redistributables (downloaded by build-installer.cmd)
+installer/redist/
+
+# dev fixture (tools/studio-preview.py) - never lives in the project folder
+studio-preview.html
+
+# smoke-test dependency (npm i jsdom in tools/)
+tools/node_modules/
+tools/package*.json
+
+# built things
+overlay/bin/
+viewer3d/node_modules/
+
+# what the app learns about you stays on your PC
+profiles/
+bindstudio/devices/registry.json
+bindstudio/layouts/velocityone-*.json
+overlay/*.json

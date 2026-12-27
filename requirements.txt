@@ -1,0 +1,7 @@
+# The config tool (hosas/) needs nothing beyond the standard library.
+# The app (bindstudio/) needs these two, both MIT:
+pywebview>=5.0      # native window (WebView2 on Windows)
+hidapi>=0.14        # read the physical sticks by USB serial
+
+# Only for the spikes:
+# pygame

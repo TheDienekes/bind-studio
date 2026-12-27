@@ -1,0 +1,115 @@
+# HOSAS tool metadata.
+#
+# This is NOT a second copy of the mapping. The mapping is read live from the
+# Gremlin profile and the Elite binds file. This file only holds what neither
+# of them knows: which GUID is the left stick, what physical control a number
+# actually is, and how many inputs each device really has.
+
+[vjoy]
+device_id = 1
+axes = 8      # hard limit: X Y Z Rx Ry Rz Slider Dial. There is no 9th.
+buttons = 64  # as configured in vJoyConf — confirmed by spikes/feed_vjoy.py 2026-09-08.
+              # Elite only reads the first 32 (elite.button_limit below), so
+              # buttons 33-64 exist but are useless to Elite. Usable = 32.
+povs = 2      # continuous POVs as configured — confirmed by the same spike
+
+[elite]
+button_limit = 32          # Elite reliably reads only the first 32 buttons
+device_aliases = ["vJoy", "vJoy Device"]
+
+# --------------------------------------------------------------------------
+# Physical sticks. Two identical VelocityOne Flightsticks; the GUID is the
+# only thing that tells them apart, which is the whole reason for the vJoy
+# routing in the first place.
+# --------------------------------------------------------------------------
+
+[[devices]]
+role = "LEFT"
+guid = "11111111-aa22-11f1-8001-444553540000"
+name = "VelocityOne Flightstick"
+serial = "LEFTSTICK00001"   # USB serial, confirmed 2026-09-08 by spikes/identify_sticks.py
+orientation = "left"          # the stick's own setting. It RENUMBERS the base clusters:
+                              # left-hand cluster = buttons 5-8, right-hand cluster = 1-4
+axes = 8
+buttons = 24
+hats = 1
+
+[[devices]]
+role = "RIGHT"
+guid = "22222222-aa22-11f1-8002-444553540000"
+name = "VelocityOne Flightstick"
+serial = "RIGHTSTICK0001"   # USB serial, confirmed 2026-09-08 by spikes/identify_sticks.py
+orientation = "right"         # left-hand cluster = buttons 1-4, right-hand cluster = 5-8
+axes = 8
+buttons = 24
+hats = 1
+
+# vJoy devices as Gremlin lists them in <devices>. Only used when generating
+# a profile, so the written file declares the same devices as the live one.
+[[vjoy_devices]]
+guid = "33333333-aa3f-11f1-8003-444553540000"
+name = "vJoy Device"
+
+[[vjoy_devices]]
+guid = "44444444-aa3c-11f1-8002-444553540000"
+name = "vJoy Device"
+
+# --------------------------------------------------------------------------
+# Friendly names, so search works in English rather than in numbers.
+#
+# The axis names are exact - they come from the physical axis table.
+# Button numbers are the firmware's (= HID bit order = what Gremlin sees).
+# The VelocityOne's ORIENTATION setting swaps the numbering of the two base
+# clusters, which is why the panel prints two numbers on each key (B5 B1):
+#   orientation right: left-hand cluster 1-4, right-hand cluster 5-8; axis 6 = right lever, 8 = left
+#   orientation left:  left-hand cluster 5-8, right-hand cluster 1-4; axis 6 = LEFT lever, 8 = right
+# Confirmed on both sticks 2026-09-08. Buttons 15-18 are still (confirm).
+# Style: short, lowercase, " · " between parts. The kind and number ("Btn 5", "Axis 2")
+# are added by hosas/names.py, so never repeat them here.
+# --------------------------------------------------------------------------
+
+[labels.LEFT]
+"axis.1" = "stick left/right"
+"axis.2" = "stick fwd/back"
+"axis.3" = "stick twist"
+"axis.4" = "thumb X"
+"axis.5" = "thumb Y"
+"axis.6" = "lever left"       # orientation left mirrors the levers: axis 6 is the LEFT-hand lever here
+"axis.7" = "trim wheel"
+"axis.8" = "lever right"
+"button.1" = "A · right cluster"
+"button.2" = "B · right cluster"
+"button.3" = "X · right cluster"
+"button.4" = "Y · right cluster"
+"button.5" = "A · left cluster"
+"button.6" = "B · left cluster"
+"button.7" = "X · left cluster"
+"button.8" = "Y · left cluster"
+"button.15" = "trigger (confirm)"
+"button.16" = "microswitch (confirm)"
+"button.17" = "microswitch 2 (confirm)"
+"button.18" = "lever detent (confirm)"
+"hat.1" = "8-way hat"
+
+[labels.RIGHT]
+"axis.1" = "stick left/right"
+"axis.2" = "stick fwd/back"
+"axis.3" = "stick twist"
+"axis.4" = "thumb X"
+"axis.5" = "thumb Y"
+"axis.6" = "lever right"
+"axis.7" = "trim wheel"
+"axis.8" = "lever left"
+"button.1" = "A · left cluster"
+"button.2" = "B · left cluster"
+"button.3" = "X · left cluster"
+"button.4" = "Y · left cluster"
+"button.5" = "A · right cluster"
+"button.6" = "B · right cluster"
+"button.7" = "X · right cluster"
+"button.8" = "Y · right cluster"
+"button.15" = "trigger (confirm)"
+"button.16" = "microswitch (confirm)"
+"button.17" = "microswitch 2 (confirm)"
+"button.18" = "lever detent (confirm)"
+"hat.1" = "8-way hat"

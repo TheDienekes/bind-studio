@@ -1,0 +1,11 @@
+{
+  "name": "bindstudio-viewer3d",
+  "private": true,
+  "version": "1.0.0",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild viewer.js --bundle --minify --format=iife --global-name=BindStudio3D --legal-comments=eof --outfile=../bindstudio/studio/viewer3d.js"
+  },
+  "dependencies": { "three": "0.170.0" },
+  "devDependencies": { "esbuild": "^0.24.0" }
+}
