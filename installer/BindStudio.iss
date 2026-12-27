@@ -68,10 +68,10 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; Tasks: desktopic
 [Run]
 ; WebView2 first (the window needs it), then the two drivers. Each only if absent.
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing Microsoft WebView2 runtime..."; Flags: waituntilterminated; Check: not WebView2Installed
-; vJoy 2.1.9.1 (jshafer817, attestation-signed). NSIS installer: /S = silent.  VERIFY ONCE by hand.
-Filename: "{tmp}\vJoySetup.exe"; Parameters: "/S"; StatusMsg: "Installing vJoy virtual joystick driver..."; Flags: waituntilterminated; Check: not VJoyInstalled
-; HidHide 1.5.x (Nefarius). MSI-style bootstrapper: /qn /norestart (what Chocolatey uses). May request a reboot.
-Filename: "{tmp}\HidHide_Setup.exe"; Parameters: "/qn /norestart"; StatusMsg: "Installing HidHide device firewall..."; Flags: waituntilterminated; Check: not HidHideInstalled
+; vJoy 2.1.9.1 (jshafer817, attestation-signed). Its own installer is made with Inno Setup too.
+Filename: "{tmp}\vJoySetup.exe"; Parameters: "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART"; StatusMsg: "Installing vJoy virtual joystick driver..."; Flags: waituntilterminated; Check: not VJoyInstalled
+; HidHide 1.5.x (Nefarius), made with Advanced Installer; the switches are the ones in its winget manifest. May request a reboot.
+Filename: "{tmp}\HidHide_Setup.exe"; Parameters: "/exenoui /qn /norestart"; StatusMsg: "Installing HidHide device firewall..."; Flags: waituntilterminated; Check: not HidHideInstalled
 ; let Bind Studio see sticks that are hidden from games. Harmless when HidHide isn't there or needs a restart first.
 Filename: "{app}\{#ExeName}"; Parameters: "--hidhide-allow"; StatusMsg: "Letting Bind Studio see your controllers..."; Flags: runhidden waituntilterminated; Check: HidHideInstalled
 Filename: "{app}\{#ExeName}"; Description: "Launch {#AppName} now"; Flags: postinstall nowait skipifsilent
