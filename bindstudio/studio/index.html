@@ -20,20 +20,20 @@
   --f-body:"Instrument Sans","Segoe UI",system-ui,-apple-system,sans-serif;
   --f-mono:"Geist Mono",ui-monospace,Consolas,monospace;
   --shadow-card:0 6px 24px rgba(17,22,32,.06);
-  --r-btn:6px; --r-card:10px;
+  --bad-ink:#B42318; --r-btn:6px; --r-card:10px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --ink:#FBF1F4; --paper:#1B111F; --surface:#231628; --surface-2:#2E1E34; --border:#422D49; --body:#C3ABBC; --grid:#2A1B2F; --on:#2A0F1F;
-    --blue:#FF7DB4; --blue-hover:#FF9DC6; --product:#FF9A62; --warn-bg:#33260F; --bad-bg:#3A1520; --meter:#FF5FA8; --ring:rgba(255,125,180,.25);
+    --blue:#FF7DB4; --blue-hover:#FF9DC6; --product:#FF9A62; --warn-bg:#33260F; --bad-bg:#3A1520; --meter:#FF5FA8; --ring:rgba(255,125,180,.25); --bad-ink:#FF9B94;
     --shadow-card:0 6px 24px rgba(0,0,0,.35);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --ink:#FBF1F4; --paper:#1B111F; --surface:#231628; --surface-2:#2E1E34; --border:#422D49; --body:#C3ABBC; --grid:#2A1B2F; --on:#2A0F1F;
-  --blue:#FF7DB4; --blue-hover:#FF9DC6; --product:#FF9A62; --warn-bg:#33260F; --bad-bg:#3A1520; --meter:#FF5FA8; --ring:rgba(255,125,180,.25);
+  --blue:#FF7DB4; --blue-hover:#FF9DC6; --product:#FF9A62; --warn-bg:#33260F; --bad-bg:#3A1520; --meter:#FF5FA8; --ring:rgba(255,125,180,.25); --bad-ink:#FF9B94;
   --shadow-card:0 6px 24px rgba(0,0,0,.35);
   color-scheme: dark;
 }
@@ -49,12 +49,12 @@ h2 { font-family:var(--f-display); font-size:20px; font-weight:400; margin:0 0 8
 .lead { font-size:16px; color:var(--body); margin:0 0 20px; max-width:64ch; }
 .btn { font-family:var(--f-body); font-size:14px; font-weight:600; padding:8px 16px; border:1px solid var(--border); background:var(--paper);
        color:var(--ink); border-radius:var(--r-btn); cursor:pointer; }
-.btn:hover { border-color:var(--blue); }
+.btn:hover { border-color:var(--blue); } .btn:active { transform:translateY(1px); }
 .btn.primary { background:var(--blue); border-color:var(--blue); color:var(--on); }
 .btn.primary:hover { background:var(--blue-hover); border-color:var(--blue-hover); }
 .btn.small { font-size:13px; padding:5px 10px; }
 .btn:disabled { opacity:.45; cursor:default; }
-.btn:focus-visible, .navbtn:focus-visible, .pill:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.btn:focus-visible, .navbtn:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
 .link { font-size:14px; color:var(--blue); cursor:pointer; background:none; border:0; font-family:inherit; padding:0; }
 input[type=text], input[type=search], select { font-family:var(--f-body); font-size:14px; padding:7px 10px; border:1px solid var(--border); border-radius:var(--r-btn); background:var(--paper); color:var(--ink); }
 input:focus, select:focus { outline:2px solid var(--blue); outline-offset:0; border-color:var(--blue); }
@@ -67,52 +67,78 @@ input:focus, select:focus { outline:2px solid var(--blue); outline-offset:0; bor
 @keyframes spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
 
-/* ---------- shell: sidebar · stage · inspector ---------- */
-.shell { display:grid; grid-template-columns:232px 1fr 340px; height:100vh; }
-@media (max-width:1180px) { .shell { grid-template-columns:200px 1fr; } .inspector { display:none; } }
-.side { border-right:1px solid var(--border); background:var(--surface); display:flex; flex-direction:column; padding:16px 12px; gap:4px; }
-.logo { display:flex; align-items:center; gap:10px; padding:6px 8px 18px; }
-.logo svg { width:40px; height:40px; flex:none; }
+/* ---------- shell: sidebar · stage · panel for the picked control (Controllers only) ---------- */
+.shell { display:grid; grid-template-columns:232px minmax(0,1fr) 336px; height:100vh; }
+.shell.wide { grid-template-columns:232px minmax(0,1fr); } .shell.wide .inspector { display:none; }
+.side { border-right:1px solid var(--border); background:var(--surface); display:flex; flex-direction:column; padding:16px 12px; min-height:0; overflow:auto; }
+.side nav { display:flex; flex-direction:column; gap:2px; }
+.logo { display:flex; align-items:center; gap:10px; padding:4px 8px 16px; }
+.logo svg { width:36px; height:36px; flex:none; }
 .logo .name { font-family:var(--f-display); font-size:20px; letter-spacing:-.02em; color:var(--ink); }
 .logo .name b { font-weight:700; }
-.logo small { font-family:var(--f-mono); font-size:11px; color:var(--body); letter-spacing:.08em; margin-left:6px; }
-.navbtn { display:flex; align-items:center; gap:10px; width:100%; text-align:left; font-family:var(--f-body); font-size:15px; font-weight:600; color:var(--ink);
-          background:none; border:0; border-radius:var(--r-btn); padding:9px 10px; cursor:pointer; }
-.navbtn:hover { background:var(--surface-2); }
-.navbtn.on { background:var(--paper); box-shadow:var(--shadow-card); }
+.playing { display:grid; grid-template-columns:minmax(0,1fr); text-align:left; font-family:var(--f-body); color:var(--ink); background:var(--paper); border:1px solid var(--border); border-radius:var(--r-card); padding:10px 12px; margin-bottom:16px; cursor:pointer; }
+.playing:hover { border-color:var(--blue); } .playing:active { background:var(--surface-2); }
+.playing small { font-size:12px; color:var(--body); } .playing b { font-size:15px; font-weight:600; } .playing span { font-size:13px; color:var(--body); }
+.playing b, .playing span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.navbtn { display:flex; align-items:center; gap:12px; width:100%; text-align:left; font-family:var(--f-body); font-size:15px; font-weight:600; color:var(--ink);
+          background:none; border:0; border-radius:var(--r-btn); padding:10px 12px; cursor:pointer; }
+.navbtn svg { width:20px; height:20px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round; color:var(--body); }
+.navbtn:hover { background:var(--surface-2); } .navbtn:active { transform:translateY(1px); }
+.navbtn.on { background:var(--surface-2); } .navbtn.on svg { color:var(--blue); }
 .navbtn .dot { margin-left:auto; width:8px; height:8px; border-radius:50%; background:transparent; }
 .navbtn .dot.bad { background:var(--bad); } .navbtn .dot.ok { background:var(--ok); }
-.side .grow { flex:1; }
-.side .foot { display:flex; flex-direction:column; gap:8px; padding:8px; }
-.pill { display:inline-flex; align-items:center; gap:8px; font-family:var(--f-mono); font-size:12px; letter-spacing:.08em; text-transform:uppercase;
-        padding:7px 12px; border:1px solid var(--border); border-radius:999px; background:var(--paper); color:var(--body); cursor:pointer; justify-content:center; }
-.pill i { width:8px; height:8px; border-radius:50%; background:var(--border); }
-.pill.on { color:var(--ink); border-color:var(--ok); } .pill.on i { background:var(--ok); }
-.side select { font-size:13px; padding:6px 8px; }
-.stage { overflow:auto; padding:28px 36px 60px; }
-.view { display:none; max-width:1100px; } .view.on { display:block; }
-.inspector { border-left:1px solid var(--border); background:var(--surface); overflow:auto; padding:24px 20px; }
-.inspector .empty { color:var(--body); font-size:14px; }
-.inspector h2 { font-size:22px; }
-.inspector .sub { color:var(--body); font-size:13px; margin-bottom:16px; }
-.inspector .field { margin:12px 0; }
-.inspector label.lbl { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
-.inspector select { width:100%; }
+.grow { flex:1; }
+.engine { display:flex; align-items:center; gap:12px; padding:12px 12px 4px; } .engine > span { flex:1; min-width:0; } .engine b { font-size:14px; font-weight:600; display:block; }
+.engine small { font-size:13px; color:var(--body); font-variant-numeric:tabular-nums; }
+.stage { overflow:auto; padding:28px 32px 32px; display:flex; flex-direction:column; min-width:0; }
+.view { display:none; width:100%; max-width:1100px; } .view.on { display:block; }
+.inspector { border-left:1px solid var(--border); background:var(--surface); overflow:auto; padding:28px 20px; min-width:0; }
+.inspector h2 { font-size:22px; overflow-wrap:anywhere; }
+.inspector .sub { color:var(--body); font-size:14px; margin-bottom:16px; }
+.inspector .field { margin:16px 0; display:block; } .inspector .field:empty { display:none; }
+.inspector label.lbl { display:block; font-size:14px; font-weight:600; margin-bottom:6px; }
+.inspector select, .inspector input[type=text] { width:100%; }
 .inspector details { margin-top:16px; }
-.inspector summary { cursor:pointer; font-size:13px; color:var(--body); }
+.inspector summary { cursor:pointer; font-size:14px; color:var(--body); }
+.inspector .tip { color:var(--body); font-size:14px; border-top:1px solid var(--border); padding-top:16px; margin:20px 0 0; }
+.inspector .link { margin-bottom:12px; }
+.dir { display:grid; grid-template-columns:56px minmax(0,1fr); gap:8px; align-items:center; margin-top:6px; font-size:14px; color:var(--body); }
+.chipset { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px; } .chipset button { font:600 13px var(--f-body); padding:4px 10px; border:1px solid var(--border); border-radius:var(--r-btn); background:var(--paper); color:var(--ink); cursor:pointer; }
+.chipset button:hover { border-color:var(--blue); } .chipset button.on { border-color:var(--blue); color:var(--blue); }
+@media (max-width:1180px) { .shell { grid-template-columns:204px minmax(0,1fr) 288px; } .shell.wide { grid-template-columns:204px minmax(0,1fr); } .stage { padding:24px 24px 24px; } .inspector { padding:24px 16px; } }
+@media (max-width:1040px) { .shell:not(.wide) { grid-template-columns:204px minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,32vh); } .shell:not(.wide) .side { grid-row:1 / 3; } .inspector { border-left:0; border-top:1px solid var(--border); } }
 
-/* ---------- cards ---------- */
-.card { background:var(--paper); border:1px solid var(--border); border-radius:var(--r-card); padding:24px; box-shadow:var(--shadow-card); }
-.cards { display:grid; grid-template-columns:1fr; gap:16px; max-width:760px; }   /* stacked: one card, one sentence, one button — top to bottom */
-.newdev { max-width:760px; }
+/* ---------- a choice of a few, side by side ---------- */
+.seg { display:inline-flex; background:var(--surface-2); border-radius:8px; padding:3px; } .seg:empty { display:none; }
+.seg button { font:600 14px var(--f-body); color:var(--body); background:none; border:0; border-radius:6px; padding:5px 12px; cursor:pointer; white-space:nowrap; }
+.seg button:hover { color:var(--ink); } .seg button.on { background:var(--paper); color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.18); }
+.seg button:focus-visible, .link:focus-visible, .playing:focus-visible, .chipset button:focus-visible, summary:focus-visible, .layrow:focus-visible, .devrow button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+
+/* ---------- home ---------- */
+.rows { max-width:820px; border-top:1px solid var(--border); margin-top:24px; }
+.hrow { display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:16px; align-items:center; min-height:72px; padding:12px 0; border-bottom:1px solid var(--border); }
+.hrow b { font-weight:600; display:block; } .hrow .d { color:var(--body); font-size:14px; } .hrow .a { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+.newdev { max-width:820px; display:flex; align-items:center; gap:16px; border:1px solid var(--product); border-radius:var(--r-card); padding:16px 20px; margin-top:20px; }
+.newdev .ico svg { width:40px; height:40px; }
+
+/* ---------- cards (setup) ---------- */
+.card { background:var(--paper); border:1px solid var(--border); border-radius:var(--r-card); padding:24px; }
 .card h3 { font-family:var(--f-display); font-size:22px; font-weight:400; margin:0 0 6px; letter-spacing:-.01em; }
-.card .eyebrow { font-family:var(--f-mono); font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--body); margin-bottom:8px; }
+.card .eyebrow { font-size:13px; color:var(--body); margin-bottom:8px; }
 .card .status { display:flex; flex-direction:column; gap:8px; margin-top:8px; font-size:14px; }
 .card .status .row { display:flex; gap:10px; align-items:flex-start; }
 .card .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:16px; }
-.newdev { display:flex; align-items:center; gap:16px; border-color:var(--product); margin-bottom:16px; }
-.newdev .ico svg { width:40px; height:40px; }
 
+/* ---------- controllers ---------- */
+#v-controllers { max-width:none; } #v-controllers.on { display:flex; flex-direction:column; flex:1 1 0; min-height:360px; }
+.ctlbar { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; margin-bottom:16px; } .ctlbar h1 { margin:0 8px 0 0; } .ctlbar .g { display:flex; gap:8px; align-items:center; }
+.ctlbar input[type=search] { width:200px; } .btn.on { border-color:var(--blue); color:var(--blue); }
+#v-controllers [data-for] { display:none; } #v-controllers[data-how=three] [data-for=three], #v-controllers[data-how=photo] [data-for=photo], #v-controllers[data-how=list] [data-for=list] { display:flex; }
+.how { flex:1; min-height:0; flex-direction:column; }
+#three-stage { position:relative; flex:1; min-height:0; border-radius:var(--r-card); overflow:hidden; background:#1b111f; cursor:grab; touch-action:none; box-shadow:inset 0 0 0 1px var(--border); } #three-stage:active { cursor:grabbing; }
+#three-msg { position:absolute; inset:0; display:grid; place-items:center; color:#c3abbc; text-align:center; padding:24px; }
+.devrow { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:12px; align-items:center; padding:12px 0; border-top:1px solid var(--border); } .devrow:first-child { border-top:0; }
+.devrow svg { width:32px; height:32px; color:var(--body); } .devrow b { font-weight:600; display:block; } .devrow small { font-size:13px; color:var(--body); display:block; } .devrow small.bad { color:var(--bad-ink); }
 /* ---------- device list / page ---------- */
 .devrows { display:flex; flex-direction:column; gap:8px; }
 .devitem { border:1px solid var(--border); border-radius:var(--r-card); background:var(--paper); overflow:hidden; }
@@ -152,7 +178,7 @@ input:focus, select:focus { outline:2px solid var(--blue); outline-offset:0; bor
 .hatrow { display:flex; align-items:center; gap:14px; padding:6px 8px; border-radius:var(--r-btn); cursor:pointer; }
 .hatrow:hover, .hatrow.sel { background:var(--surface); }
 .hat { width:56px; height:56px; position:relative; }
-.hat .seg { position:absolute; left:50%; top:50%; width:10px; height:18px; margin:-27px 0 0 -5px; transform-origin:50% 27px; background:var(--surface-2); border:1px solid var(--border); border-radius:3px; }
+.hat .seg { display:block; padding:0; position:absolute; left:50%; top:50%; width:10px; height:18px; margin:-27px 0 0 -5px; transform-origin:50% 27px; background:var(--surface-2); border:1px solid var(--border); border-radius:3px; }
 .hat .seg.on { background:var(--meter); border-color:var(--meter); }
 .lamp { width:22px; height:22px; border-radius:6px; border:1px solid var(--border); background:var(--surface-2); }
 .lamp.on { background:var(--meter); border-color:var(--meter); }
@@ -162,34 +188,37 @@ input:focus, select:focus { outline:2px solid var(--blue); outline-offset:0; bor
 .group { margin-top:20px; }
 .group h4 { font-family:var(--f-mono); font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--body); font-weight:400; margin:0 0 8px; }
 
-/* ---------- layout editor ---------- */
-.tabs { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0; align-items:center; }
-.tab { font-family:var(--f-body); font-size:14px; font-weight:600; padding:6px 12px; border:1px solid var(--border); border-radius:999px; background:var(--paper); color:var(--ink); cursor:pointer; }
-.tab.on { border-color:var(--blue); color:var(--blue); }
-.tabs input[type=search] { margin-left:auto; min-width:220px; }
+/* ---------- list of controls ---------- */
+.editwrap { flex:1; min-height:0; overflow:auto; border:1px solid var(--border); border-radius:var(--r-card); }
 table.edit { width:100%; border-collapse:collapse; font-size:14px; }
-table.edit th { text-align:left; font-family:var(--f-mono); font-size:12px; letter-spacing:.1em; text-transform:uppercase; color:var(--body); font-weight:400;
-                padding:8px 12px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--paper); }
-table.edit td { padding:8px 12px; border-bottom:1px solid var(--grid); vertical-align:middle; }
-table.edit tr.grp td { padding:16px 12px 6px; font-family:var(--f-display); font-size:18px; border-bottom:1px solid var(--border); }
+table.edit th { text-align:left; font-size:13px; color:var(--body); font-weight:600; padding:10px 12px; border-bottom:1px solid var(--border); position:sticky; top:0; background:var(--paper); z-index:1; }
+table.edit td { padding:6px 12px; border-bottom:1px solid var(--grid); vertical-align:middle; }
+table.edit td.live { width:64px; padding-right:0; } table.edit .lamp { display:block; width:18px; height:18px; border-radius:5px; } table.edit .meter { display:block; width:48px; }
+table.edit tr.grp td { padding:18px 12px 8px; font-family:var(--f-display); font-size:18px; border-bottom:1px solid var(--border); } table.edit tr.grp small { font:14px var(--f-body); color:var(--body); }
 table.edit tr.half td.ctl2 { padding-left:32px; color:var(--body); }
-table.edit tr.sel td { background:var(--surface); }
+table.edit tr:not(.grp):not(:first-child):hover td { background:var(--surface); }
+table.edit tr.sel td { background:var(--ring) !important; }
 table.edit tr:not(.grp) { cursor:pointer; }
-table.edit td.ctl2 .sees { display:block; font-family:var(--f-mono); font-size:11px; letter-spacing:.06em; color:var(--body); }
-table.edit select { max-width:320px; font-size:14px; padding:5px 8px; }
-.editwrap { max-height:calc(100vh - 260px); overflow:auto; border:1px solid var(--border); border-radius:var(--r-card); }
+table.edit td.ctl2 .sees { display:block; font-size:12px; color:var(--body); }
+table.edit select, table.edit input[type=text] { width:100%; max-width:340px; font-size:14px; padding:6px 8px; }
+table.edit input[type=text] { border-color:transparent; background:transparent; } table.edit tr:hover input[type=text], table.edit input[type=text]:focus { border-color:var(--border); background:var(--paper); }
 .movebar { padding:12px 16px; border:1px solid var(--warn); background:var(--warn-bg); border-radius:var(--r-btn); margin-bottom:12px; display:flex; gap:12px; align-items:center; font-size:14px; }
-.laybar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-
+/* ---------- layouts ---------- */
+.dlg.wide { width:560px; max-height:88vh; overflow:auto; }
+.laylist { max-height:232px; overflow:auto; border:1px solid var(--border); border-radius:var(--r-card); }
+.layrow { display:grid; grid-template-columns:22px minmax(0,1fr) auto; gap:12px; align-items:center; width:100%; text-align:left; font-family:var(--f-body); font-size:15px; color:var(--ink); background:none; border:0; border-top:1px solid var(--grid); padding:10px 14px; cursor:pointer; }
+.layrow:first-child { border-top:0; } .layrow:hover { background:var(--surface); } .layrow.on b { color:var(--blue); } .layrow b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .layrow small { font-size:13px; color:var(--body); }
+#lay-this { margin-top:20px; border-top:1px solid var(--border); padding-top:16px; } #lay-this h3 { font-family:var(--f-display); font-size:18px; font-weight:400; margin:0 0 4px; } #lay-this .opt input[type=text] { width:260px; margin:0; } #lay-this .opt label { margin:0; }
+.layform { background:var(--surface); border-radius:var(--r-card); padding:4px 16px 16px; margin-top:12px; }
+/* ---------- settings ---------- */
+.set { max-width:820px; border-top:1px solid var(--border); padding:20px 0; margin-top:20px; } .set + .set { margin-top:0; } .set h2 { margin-bottom:4px; } .set .path { font-family:var(--f-mono); font-size:12px; overflow-wrap:anywhere; }
 /* ---------- messages ---------- */
-.msgs { display:flex; flex-direction:column; gap:8px; margin-bottom:16px; }
+.msgs:empty { display:none; }
+.msgs { display:flex; flex:none; flex-direction:column; gap:8px; margin-bottom:16px; }
 .msg { padding:12px 16px; border-radius:var(--r-btn); border:1px solid var(--border); font-size:14px; display:flex; gap:12px; align-items:center; background:var(--paper); }
 .msg.ok { border-color:var(--ok); } .msg.warn { border-color:var(--warn); background:var(--warn-bg); } .msg.err { border-color:var(--bad); background:var(--bad-bg); }
-.msg .x { margin-left:auto; cursor:pointer; color:var(--body); }
+.msg { transition:none; } .msg .x { margin-left:auto; cursor:pointer; color:var(--body); }
 
-/* ---------- game view ---------- */
-.kv { display:grid; grid-template-columns:auto 1fr auto; gap:10px 16px; align-items:center; font-size:14px; }
-.kv .path { font-family:var(--f-mono); font-size:12px; color:var(--body); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; direction:rtl; text-align:left; }
 .warnbox { padding:10px 12px; border:1px solid var(--warn); background:var(--warn-bg); border-radius:var(--r-btn); font-size:14px; margin:8px 0; }
 details.adv { margin-top:16px; }
 details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
@@ -219,6 +248,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 .tile .t { font-family:var(--f-display); font-size:19px; } .tile .d { font-size:13px; color:var(--body); margin-top:4px; }
 .chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:12px; }
 .chip { font-family:var(--f-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; padding:3px 10px; border:1px solid var(--border); border-radius:999px; color:var(--body); }
+.other { display:block; font-weight:600; margin-top:20px; } .other input { display:block; width:100%; max-width:420px; margin-top:6px; }
 .checks { display:flex; flex-direction:column; gap:12px; }
 .check { display:grid; grid-template-columns:22px 1fr auto; gap:12px; align-items:center; padding:14px 16px; border:1px solid var(--border); border-radius:var(--r-card); background:var(--paper); }
 .check .what { font-weight:600; } .check .why { font-size:13px; color:var(--body); }
@@ -231,7 +261,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 .switch:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
 .switch.sm { width:44px; height:26px; } .switch.sm::after { width:18px; height:18px; } .switch.sm[aria-checked=true]::after { left:22px; }
 .ovhead { display:flex; align-items:center; gap:20px; margin-bottom:20px; } .ovhead h1 { margin:0; } .ovhead .lead { margin:4px 0 0; } .ovhead .switch { margin-left:auto; }
-.ovstage { background:linear-gradient(160deg,#53688c,#2b3a57 55%,#54476a); border-radius:var(--r-card); padding:16px; overflow:auto; }
+.ovstage { background:linear-gradient(160deg,#53688c,#2b3a57 55%,#54476a); border-radius:var(--r-card); padding:16px; overflow:hidden; }
 .ovfit { display:flex; gap:10px; transform-origin:0 0; width:max-content; } .ovfit.stacked { flex-direction:column; }
 .ovp { width:460px; }
 .ovl { display:flex; justify-content:space-between; align-items:center; min-height:24px; gap:10px; }
@@ -246,20 +276,14 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 .ovc.on b { background:var(--lit); border-color:#fff; color:#1a0712; } .ovc.on b svg { fill:#1a0712; } .ovc.on span, .ovc.on i { color:var(--littext); opacity:1; }
 .ovc .free { color:#ffffff88; font-weight:400; }
 .hint { color:var(--body); font-size:14px; margin:8px 0 0; }
-.ovgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(400px,1fr)); gap:16px; margin-top:16px; }
+.ovgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:32px 48px; margin-top:28px; }
 .opt { display:flex; align-items:center; gap:14px; min-height:44px; border-top:1px solid var(--grid); padding:6px 0; } .opt:first-of-type { border-top:0; }
 .opt > .t { flex:1; min-width:0; } .opt .t small { display:block; color:var(--body); font-size:13px; } .opt input[type=range] { width:150px; accent-color:var(--blue); } .opt output { width:44px; text-align:right; font-variant-numeric:tabular-nums; }
 .opt input[type=color] { width:44px; height:32px; padding:2px; border:1px solid var(--border); border-radius:var(--r-btn); background:var(--paper); cursor:pointer; }
 .spots { display:grid; grid-template-columns:repeat(3,44px); gap:4px; } .spots button { height:28px; border:1px solid var(--border); border-radius:5px; background:var(--surface); cursor:pointer; padding:0; }
 .spots button { position:relative; } .spots button::after { content:""; position:absolute; width:14px; height:7px; border-radius:2px; background:var(--body); top:4px; left:4px; } .spots button[data-s^=bottom]::after { top:auto; bottom:4px; } .spots button[data-s$=middle]::after { left:14px; } .spots button[data-s$=right]::after { left:auto; right:4px; } .spots button:hover::after { background:var(--blue); }
 .spots button:hover { border-color:var(--blue); background:var(--ring); } .spots button:focus-visible { outline:2px solid var(--blue); }
-/* ---------- 3D page ---------- */
-#v-three.on { display:flex; flex-direction:column; max-width:none; height:calc(100vh - 88px); min-height:520px; }
-.threebar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-bottom:12px; } .threebar h1 { margin:0 auto 0 0; } .threebar .g { display:flex; gap:6px; flex-wrap:wrap; }
-#three-stage { position:relative; flex:1; min-height:0; border-radius:var(--r-card); overflow:hidden; background:#1b111f; cursor:grab; touch-action:none; } #three-stage:active { cursor:grabbing; }
-#three-msg { position:absolute; inset:0; display:grid; place-items:center; color:#c3abbc; text-align:center; padding:24px; }
 /* ---------- photo page ---------- */
-#v-photo.on { display:flex; flex-direction:column; max-width:none; height:calc(100vh - 88px); min-height:520px; }
 #ph-stage { position:relative; flex:1; min-height:0; border-radius:var(--r-card); overflow:hidden; background:#1b111f; display:grid; place-items:center; } #ph-stage svg { width:100%; height:100%; display:block; position:absolute; inset:0; }
 #ph-stage.editing { cursor:crosshair; touch-action:none; }
 #ph-stage.empty { background:var(--surface); border:2px dashed var(--border); align-content:center; justify-items:center; text-align:center; padding:24px; } #ph-stage.over { border-color:var(--blue); box-shadow:0 0 0 3px var(--ring); }
@@ -273,111 +297,69 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 /* ---------- renaming a control ---------- */
 .dlg { border:1px solid var(--border); border-radius:var(--r-card); background:var(--paper); color:var(--ink); padding:24px; width:420px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,.4); } .dlg::backdrop { background:rgba(18,10,20,.55); }
 .dlg h2 { margin-bottom:4px; } .dlg input[type=text] { width:100%; margin-top:4px; } .dlg label { display:block; margin-top:14px; font-size:14px; font-weight:600; }
-@media (max-width:1180px) { .shell.wide .stage { padding:24px; } }
-.shell.wide { grid-template-columns:232px 1fr; } .shell.wide .inspector { display:none; }
 </style>
 </head>
 <body>
 
 <!-- ============================ APP SHELL ============================ -->
-<div class="shell" id="shell">
+<div class="shell wide" id="shell">
   <aside class="side">
     <div class="logo" title="Bind Studio">
       <svg viewBox="0 0 256 256" aria-hidden="true"><defs><linearGradient id="bindy-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2146"/><stop offset="1" stop-color="#1c1022"/></linearGradient><linearGradient id="bindy-hot" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#ff5fa8"/><stop offset="1" stop-color="#ff9a4d"/></linearGradient><linearGradient id="bindy-neck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c93d78"/><stop offset="1" stop-color="#8d2a5e"/></linearGradient></defs><rect width="256" height="256" rx="58" fill="url(#bindy-bg)"/><path d="M100 124h58l-4 84h-46z" fill="url(#bindy-neck)" transform="rotate(9 128 196)"/><ellipse cx="127" cy="191" rx="42" ry="13" fill="#ffd9c2"/><rect x="38" y="190" width="180" height="42" rx="21" fill="#fff1ea"/><circle cx="74" cy="211" r="9" fill="#35c46a"/><circle cx="182" cy="211" r="9" fill="#2f9df4"/><circle cx="100" cy="211" r="9" fill="#f0484a"/><circle cx="156" cy="211" r="9" fill="#ffc02e"/><g transform="rotate(9 128 196)"><path d="M58 112c-16 4-24 18-19 34 2 6 10 6 13 1 5-9 12-13 24-13z" fill="#ffd9c2"/><rect x="52" y="30" width="152" height="112" rx="46" fill="url(#bindy-hot)"/><path d="M78 46c10-8 24-9 42-9" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/><circle cx="98" cy="83" r="25" fill="#fff"/><circle cx="158" cy="83" r="25" fill="#fff"/><circle cx="103" cy="80" r="13.5" fill="#1c1022"/><circle cx="163" cy="80" r="13.5" fill="#1c1022"/><circle cx="108" cy="75" r="4.5" fill="#fff"/><circle cx="168" cy="75" r="4.5" fill="#fff"/><path d="M112 116c8 10 24 10 32 0" fill="none" stroke="#1c1022" stroke-width="8" stroke-linecap="round"/></g></svg>
       <span class="name"><b>Bind</b> Studio</span>
     </div>
-    <button class="navbtn on" data-view="home">Home <span class="dot" id="dot-home"></span></button>
-    <button class="navbtn" data-view="devices">Devices <span class="dot" id="dot-devices"></span></button>
-    <button class="navbtn" data-view="game">Game <span class="dot" id="dot-game"></span></button>
-    <button class="navbtn" data-view="layout">Layout <span class="dot" id="dot-layout"></span></button>
-    <button class="navbtn" data-view="overlay">Overlay <span class="dot" id="dot-overlay"></span></button>
-    <button class="navbtn" data-view="photo">Photo map</button>
-    <button class="navbtn" data-view="three">3D view</button>
-    <button class="navbtn" data-view="details">Details</button>
+    <button class="playing" id="lay-open" title="Switch, rename, copy or share layouts"><small>Layout</small><b id="lay-now">None yet</b><span id="lay-game"></span></button>
+    <nav>
+      <button class="navbtn on" data-view="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg>Home <span class="dot" id="dot-home"></span></button>
+      <button class="navbtn" data-view="controllers"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M12 10.5V16M5 20c0-2.2 3.1-4 7-4s7 1.8 7 4z"/></svg>Controllers <span class="dot" id="dot-controllers"></span></button>
+      <button class="navbtn" data-view="overlay"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7 9h4M7 12h3M17 9h-2M17 12h-1"/></svg>Overlay <span class="dot" id="dot-overlay"></span></button>
+      <button class="navbtn" data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg>Settings</button>
+    </nav>
     <div class="grow"></div>
-    <div class="foot">
-      <span class="pill" id="engine" role="switch" aria-checked="false" tabindex="0" title="The engine feeds the virtual controllers from your real ones"><i></i><span>engine off</span></span>
-      <select id="theme" title="Appearance"><option value="system">Appearance: system</option><option value="light">Appearance: light</option><option value="dark">Appearance: dark</option></select>
-      <button class="link" id="nav-setup" style="text-align:left">Set up again</button>
-      <button class="link" id="nav-console" style="text-align:left" title="The technical console, in a second window">Open the console</button>
-    </div>
+    <div class="engine"><span><b>Engine</b><small id="engine-t">Off</small></span>
+      <button class="switch sm" id="engine" role="switch" aria-checked="false" aria-label="Engine" title="The engine sends what your controllers do to the game"></button></div>
   </aside>
 
   <main class="stage" id="stage">
     <div class="msgs" id="msgs"></div>
 
-    <!-- HOME -->
+    <!-- HOME: is everything ready, and one button for whatever isn't -->
     <section class="view on" id="v-home">
-      <div class="card newdev hidden" id="newdev"></div>
-      <div class="cards">
-        <div class="card" id="c-dev"><div class="eyebrow">Devices</div><h3>Devices</h3><div class="status"></div><div class="actions"></div></div>
-        <div class="card" id="c-lay"><div class="eyebrow">Layout</div><h3 id="c-lay-name">Layout</h3>
-          <select id="home-prof" title="Switch to another layout — each one is for a game" style="max-width:100%;margin-top:4px"></select>
-          <div class="status"></div><div class="actions"></div></div>
-        <div class="card" id="c-game"><div class="eyebrow">Game</div><h3 id="c-game-name">Game</h3><div class="status"></div><div class="actions"></div></div>
-      </div>
+      <h1 id="h-title">Checking…</h1>
+      <p class="lead" id="h-lead"></p>
+      <div class="newdev hidden" id="newdev"></div>
+      <div class="rows" id="h-rows"></div>
     </section>
 
-    <!-- DEVICES -->
-    <section class="view" id="v-devices">
-      <h1>Devices</h1>
-      <p class="lead">Every controller with a job. Open one to watch it live; click a control to see what it does.</p>
-      <div class="devrows" id="devrows"></div>
-      <div class="actions"><button class="btn" id="dev-add">Add a controller</button><button class="btn" id="dev-look">Look again</button></div>
-    </section>
-
-    <!-- GAME -->
-    <section class="view" id="v-game">
-      <h1 id="g-title">Game</h1>
-      <p class="lead" id="g-lead"></p>
-      <div class="card">
-        <div class="status" id="g-status"></div>
-        <div class="actions" id="g-actions"></div>
+    <!-- CONTROLLERS: the same controls as a 3D model, a photo or a list; the panel beside it says what the picked one does -->
+    <section class="view" id="v-controllers">
+      <div class="ctlbar">
+        <h1>Controllers</h1>
+        <div class="seg" id="ctl-how" role="group" aria-label="Show them as"><button data-how="three">3D</button><button data-how="photo">Photo</button><button data-how="list">List</button></div>
+        <div class="seg" id="ctl-who" role="group" aria-label="Which controller"></div>
+        <span class="grow"></span>
+        <div class="g" data-for="three" id="three-tools"><select id="three-angle" aria-label="Angle"></select><button class="btn small on" id="three-labels" aria-pressed="true">Names</button><button class="btn small" id="three-save">Save picture</button></div>
+        <div class="g" data-for="photo" id="ph-tools"><div class="seg" id="ph-names" role="group" aria-label="Names to show"><button data-n="game">In the game</button><button data-n="parts">Buttons</button></div>
+          <button class="btn small" id="ph-edit">Mark buttons</button>
+          <details id="ph-more-box"><summary class="btn small">More</summary><div id="ph-more">
+            <button data-do="angle">Add another angle</button><button data-do="turn">Turn the photo</button><button data-do="change">Change the photo</button><button data-do="model">Use the 3D model</button>
+            <button data-do="save">Save as a picture</button><button data-do="share">Share this map</button><button data-do="import">Open a shared map</button><button data-do="remove">Remove</button></div></details></div>
+        <div class="g" data-for="list"><input type="search" id="lay-search" placeholder="Search" aria-label="Search the list"></div>
       </div>
-      <div class="card" style="margin-top:16px" id="g-files">
-        <h2>Where things live</h2>
-        <div class="kv" id="g-kv"></div>
-        <details class="adv" id="g-adv">
-          <summary>Advanced — read a file the game wrote, or rebuild this layout on it</summary>
-          <div id="f-checks" style="margin-top:12px;font-size:14px"></div>
-          <div class="field" style="margin-top:12px">
-            <button class="btn small" id="f-check">Check the game</button>
-            <select id="f-preset"></select>
-            <button class="btn small" id="f-analyse">Analyse</button>
-            <button class="btn small" id="f-rebase-ok">Rebase this layout on it</button>
-          </div>
-          <div id="f-analysis" class="mono lc" style="margin-top:8px"></div>
-        </details>
-      </div>
-    </section>
-
-    <!-- LAYOUT -->
-    <section class="view" id="v-layout">
-      <div class="laybar">
-        <h1 style="margin:0">What each control does</h1>
-        <span class="mono lc" id="edit-meta"></span>
-        <span style="flex:1"></span>
-        <select id="prof-select" title="Which layout you are editing"></select>
-        <button class="btn small" id="prof-menu">Layouts ▾</button>
-      </div>
-      <div class="card hidden" id="prof-bar" style="margin-top:12px">
-        <div class="field">
-          <button class="btn small" data-p="new">New</button>
-          <button class="btn small" data-p="clone">Copy</button>
-          <button class="btn small" data-p="rename">Rename</button>
-          <button class="btn small" data-p="delete">Delete</button>
-          <button class="btn small" data-p="export">Share as file…</button>
-          <button class="btn small" data-p="import">Import a file…</button>
-          <input type="text" id="prof-name" class="hidden" placeholder="name" maxlength="80">
-          <select id="prof-game" class="hidden"></select>
-          <button class="btn small primary hidden" id="prof-ok">OK</button>
-          <span class="mono lc" id="prof-hint"></span>
-        </div>
-      </div>
-      <div class="tabs"><span id="lay-tabs" style="display:contents"></span><input type="search" id="lay-search" placeholder="Search controls or functions"></div>
       <div class="movebar hidden" id="movebar"></div>
-      <div class="editwrap"><table class="edit" id="edit"></table></div>
+      <div class="how" data-for="three"><div id="three-stage"><div id="three-msg">Loading the 3D model…</div></div></div>
+      <div class="how" data-for="photo">
+        <div id="ph-bar"><div><div id="ph-ask" role="status"></div><div id="ph-count"></div></div><select id="ph-pick" aria-label="Pick a control from a list"></select><button class="btn small" id="ph-undo">Undo</button><button class="btn small" id="ph-crop">Crop…</button><button class="btn small hidden" id="ph-crop-no">Cancel</button></div>
+        <div id="ph-stage" class="empty"></div>
+        <input type="file" id="ph-file" accept="image/*" hidden>
+      </div>
+      <div class="how" data-for="list"><div class="editwrap"><table class="edit" id="edit"></table></div></div>
+      <p class="hint" id="ctl-hint"></p>
     </section>
+    <dialog id="ph-spot" class="dlg"><form method="dialog"><h2>This part</h2><label>Name<input type="text" id="ph-spot-name" maxlength="60"></label><div id="ph-spot-list" style="margin-top:12px"></div>
+      <div class="actions"><button class="btn primary" value="ok">Save</button><button class="btn" value="no" formnovalidate>Cancel</button><button class="link" id="ph-spot-gone" type="button" style="margin-left:auto">Remove the mark</button></div></form></dialog>
+    <dialog id="ph-remove" class="dlg"><form method="dialog"><h2>Remove this photo and its marks?</h2><div class="hint">Your layout and button names stay.</div>
+      <div class="actions"><button class="btn primary" value="yes">Remove</button><button class="btn" value="no">Keep it</button></div></form></dialog>
 
     <!-- OVERLAY -->
     <section class="view" id="v-overlay">
@@ -387,93 +369,110 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
       <div class="ovstage" id="ov-stage"><div class="ovfit" id="ov-fit"></div></div>
       <p class="hint">This is a live preview. Click any name to change it.</p>
       <div class="ovgrid">
-        <div class="card"><h2>Look</h2>
+        <div><h2>Look</h2>
           <div class="opt"><label class="t" for="ov-show">Controllers</label><select id="ov-show"></select></div>
           <div class="opt"><label class="t" for="ov-arrange">Arrange them</label><select id="ov-arrange"><option value="side">Side by side</option><option value="stacked">One above the other</option></select></div>
           <div class="opt"><label class="t" for="ov-scale">Size</label><input type="range" id="ov-scale" min="0.5" max="2" step="0.05"><output id="ov-scale-v"></output></div>
           <div class="opt"><label class="t" for="ov-opacity">Visibility at rest<small>Buttons you press are always bright.</small></label><input type="range" id="ov-opacity" min="0.1" max="1" step="0.05"><output id="ov-opacity-v"></output></div>
           <div class="opt"><span class="t">Colours<small>Names, pressed buttons, pressed names</small></span><input type="color" id="ov-text" aria-label="Colour of names"><input type="color" id="ov-lit" aria-label="Colour of pressed buttons"><input type="color" id="ov-lit_text" aria-label="Colour of pressed names"></div>
-          <div class="actions" style="margin-top:8px"><button class="link" id="ov-reset">Back to the original look</button></div>
+          <div class="opt"><button class="link" id="ov-reset">Back to the original look</button></div>
         </div>
-        <div class="card"><h2>Where it sits</h2>
+        <div><h2>Where it sits</h2>
           <div class="opt"><span class="t">Jump to<small>Or drag it to any spot.</small></span><div class="spots" id="ov-spots"></div></div>
           <div class="opt"><span class="t" id="ov-lock-t"></span><button class="btn small" id="ov-lock"></button></div>
           <div class="opt"><span class="t">Scroll Lock shortcuts<small id="ov-keys-t"></small></span><button class="switch sm" id="ov-hotkeys" role="switch" data-flag="hotkeys" aria-label="Scroll Lock shortcuts"></button></div>
-        </div>
-        <div class="card"><h2>What it shows</h2>
+          <h2 style="margin-top:28px">What it shows</h2>
           <div class="opt"><span class="t">Light up what I press</span><button class="switch sm" role="switch" data-flag="live" aria-label="Light up what I press"></button></div>
           <div class="opt"><span class="t">Second jobs<small>What a button also does by the game's own default.</small></span><button class="switch sm" role="switch" data-flag="minor" aria-label="Second jobs"></button></div>
           <div class="opt"><span class="t">Free buttons<small>List controls that do nothing yet.</small></span><button class="switch sm" role="switch" data-flag="unused" aria-label="Free buttons"></button></div>
-        </div>
-        <div class="card"><h2>Names</h2>
-          <div class="opt"><label class="t" for="ov-source">Take them from</label><select id="ov-source"><option value="auto">Automatic</option><option value="star-citizen">Star Citizen</option><option value="elite">Elite Dangerous</option><option value="own">Only the names I type</option></select></div>
           <div id="ov-names"></div>
         </div>
       </div>
     </section>
-
-    <!-- PHOTO MAP -->
-    <section class="view" id="v-photo">
-      <div class="threebar"><h1>Photo map</h1><div class="g" id="ph-who"></div>
-        <div id="ph-tools"><div id="ph-names"><button class="tab" data-n="game">In the game</button><button class="tab" data-n="parts">Buttons</button></div>
-          <button class="btn small" id="ph-edit">Mark buttons</button>
-          <details id="ph-more-box"><summary class="btn small">More</summary><div id="ph-more">
-            <button data-do="angle">Add another angle</button><button data-do="turn">Turn the photo</button><button data-do="change">Change the photo</button><button data-do="model">Use the 3D model</button>
-            <button data-do="save">Save as a picture</button><button data-do="share">Share this map</button><button data-do="import">Open a shared map</button><button data-do="remove">Remove</button></div></details></div></div>
-      <div id="ph-bar"><div><div id="ph-ask" role="status"></div><div id="ph-count"></div></div><select id="ph-pick" aria-label="Pick a control from a list"></select><button class="btn small" id="ph-undo">Undo</button><button class="btn small" id="ph-crop">Crop…</button><button class="btn small hidden" id="ph-crop-no">Cancel</button></div>
-      <div id="ph-stage" class="empty"></div>
-      <p class="hint" id="ph-hint"></p>
-      <input type="file" id="ph-file" accept="image/*" hidden>
-    </section>
-    <dialog id="ph-spot" class="dlg"><form method="dialog"><h2>This part</h2><label>Name<input type="text" id="ph-spot-name" maxlength="60"></label><div id="ph-spot-list" style="margin-top:12px"></div>
-      <div class="actions"><button class="btn primary" value="ok">Save</button><button class="btn" value="no" formnovalidate>Cancel</button><button class="link" id="ph-spot-gone" type="button" style="margin-left:auto">Remove the mark</button></div></form></dialog>
-    <dialog id="ph-remove" class="dlg"><form method="dialog"><h2>Remove this photo and its marks?</h2><div class="hint">Your layout and button names stay.</div>
-      <div class="actions"><button class="btn primary" value="yes">Remove</button><button class="btn" value="no">Keep it</button></div></form></dialog>
-
-    <!-- 3D VIEW -->
-    <section class="view" id="v-three">
-      <div class="threebar"><h1>3D view</h1><div class="g" id="three-who"></div><div class="g" id="three-angle"></div>
-        <div class="g"><button class="tab on" id="three-labels" aria-pressed="true">Names</button><button class="btn small" id="three-save">Save picture</button></div></div>
-      <div id="three-stage"><div id="three-msg">Loading the 3D model…</div></div>
-      <p class="hint">Drag to spin, scroll to zoom, right-drag to move. The model follows your real sticks. Click a part to change its name.</p>
-    </section>
-
     <dialog id="namer" class="dlg"><form method="dialog"><h2 id="namer-h"></h2><div class="hint" id="namer-sub"></div><div id="namer-rows"></div>
       <div class="actions"><button class="btn primary" value="ok">Save</button><button class="btn" value="no" formnovalidate>Cancel</button><button class="link" id="namer-reset" type="button" style="margin-left:auto">Use the game's name</button></div></form></dialog>
 
-    <!-- DETAILS -->
-    <section class="view" id="v-details">
-      <h1>Details</h1>
-      <p class="lead">The technical layer. Everything here is also reachable from the console.</p>
-      <div class="card"><h2>Virtual controllers <span class="mono" id="d-vjoy-meta"></span></h2>
-        <div id="vout"></div>
-        <div class="actions">
-          <button class="btn small" id="vj-setup">Set up virtual controllers…</button>
-          <button class="btn small hidden" id="vj-split">One virtual controller per device</button>
-          <button class="btn small hidden" id="vj-align">Renumber 1:1</button>
-          <button class="btn small" id="vj-fill">Route everything 1:1</button>
-          <button class="btn small hidden" id="vj-swap">Swap the game's device order</button>
-        </div>
+    <!-- SETTINGS -->
+    <section class="view" id="v-settings">
+      <h1>Settings</h1>
+      <div class="set"><h2>Bind Studio</h2>
+        <div class="opt"><label class="t" for="theme">Appearance</label><select id="theme"><option value="system">Same as Windows</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+        <div class="opt"><span class="t">Setup<small>Walk through it again. Your layouts stay as they are.</small></span><button class="btn small" id="nav-setup">Set up again</button></div>
+        <div class="opt"><span class="t">Console<small>Every technical detail, in a second window.</small></span><button class="btn small" id="nav-console">Open the console</button></div>
       </div>
-      <div class="card" style="margin-top:16px"><h2>Hiding <span class="mono" id="d-hide-meta"></span></h2>
-        <p id="hh-text" style="font-size:14px;color:var(--body);margin:0 0 12px"></p>
-        <button class="btn small" id="hh-setup">Hide my devices from the game…</button>
+      <div class="set"><h2 id="g-title">Game</h2>
+        <p class="hint" id="g-lead"></p>
+        <div id="g-kv"></div>
+        <details class="adv" id="g-adv">
+          <summary>Read a file the game wrote, or rebuild this layout on it</summary>
+          <div id="f-checks" style="margin-top:12px;font-size:14px"></div>
+          <div class="field" style="margin-top:12px">
+            <button class="btn small" id="f-check">Check the game</button>
+            <select id="f-preset" aria-label="A file the game wrote"></select>
+            <button class="btn small" id="f-analyse">Analyse</button>
+            <button class="btn small" id="f-rebase-ok">Rebase this layout on it</button>
+          </div>
+          <div id="f-analysis" class="mono lc" style="margin-top:8px"></div>
+        </details>
       </div>
-      <div class="card" style="margin-top:16px"><h2>Receipts <span class="mono" id="d-receipts-meta"></span></h2><div class="receipts" id="receipts"></div></div>
+      <div class="set"><h2>Hiding your real controllers</h2>
+        <div class="opt"><span class="t" id="hh-text"></span><button class="btn small" id="hh-setup">Hide them from games…</button></div>
+      </div>
+      <div class="set"><h2>Virtual controllers</h2>
+        <div class="opt"><span class="t">What the game sees<small id="d-vjoy-meta"></small></span><button class="btn small" id="vj-setup">Set them up…</button></div>
+        <details class="adv" id="d-live"><summary>Watch them live, or change the numbering</summary>
+          <div id="vout" style="margin-top:16px"></div>
+          <div class="actions">
+            <button class="btn small hidden" id="vj-split">One virtual controller per device</button>
+            <button class="btn small hidden" id="vj-align">Renumber 1:1</button>
+            <button class="btn small" id="vj-fill">Route everything 1:1</button>
+            <button class="btn small hidden" id="vj-swap">Swap the game's device order</button>
+          </div>
+        </details>
+      </div>
+      <div class="set"><h2>For bug reports</h2>
+        <details class="adv" id="d-raw"><summary>Raw signal from each controller</summary><div id="raws"></div></details>
+        <details class="adv"><summary>What Bind Studio did since it opened</summary><div class="receipts" id="receipts">Nothing yet.</div></details>
+        <p class="hint" id="d-version"></p>
+      </div>
     </section>
+
+    <!-- LAYOUTS: one per game -->
+    <dialog id="layouts" class="dlg wide"><h2>Layouts</h2><p class="hint" style="margin:0 0 12px">One for each game. Click one to use it.</p>
+      <div class="msgs" id="msgs-layouts"></div>
+      <div class="laylist" id="lay-list"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn small" id="lay-new">New layout</button><button class="btn small" id="lay-import">Open a shared one…</button></div>
+      <form class="layform hidden" id="lay-form"><label>Which game?<input type="text" id="new-game" list="game-list" maxlength="60" placeholder="Pick one, or type any name" autocomplete="off"></label>
+        <label>Call it<input type="text" id="new-name" maxlength="80" autocomplete="off"></label>
+        <div class="actions" style="margin-top:12px"><button class="btn small primary" id="new-ok">Make it</button><button class="btn small" type="button" id="new-no">Cancel</button><span class="hint" style="margin:0">It starts with the same controllers.</span></div></form>
+      <div id="lay-this"><h3 id="lay-this-h"></h3>
+        <div class="opt"><label class="t" for="this-name">Name</label><input type="text" id="this-name" maxlength="80" autocomplete="off"></div>
+        <div class="opt"><label class="t" for="this-game">Game<small id="this-game-t"></small></label><input type="text" id="this-game" list="game-list" maxlength="60" autocomplete="off"></div>
+        <div class="actions" style="margin-top:12px"><button class="btn small" id="lay-copy">Make a copy</button><button class="btn small" id="lay-share">Share as a file…</button><button class="btn small" id="lay-delete">Delete</button></div></div>
+      <div class="actions"><button class="btn primary" id="lay-close">Done</button></div>
+    </dialog>
+    <datalist id="game-list"></datalist>
   </main>
 
-  <aside class="inspector" id="inspector">
-    <div class="empty" id="insp-empty">Pick a control — on a device page or in the layout — to watch it live and change what it does.</div>
+  <aside class="inspector" id="inspector" aria-label="The picked control">
+    <div id="insp-empty">
+      <h2>Your controllers</h2>
+      <div id="devrows"></div>
+      <div class="actions" style="margin-top:12px"><button class="btn small" id="dev-add">Add a controller</button><button class="btn small" id="dev-look">Look again</button></div>
+      <p class="tip">Press a button on your controller, or click it in the picture, to see what it does and change it.</p>
+    </div>
     <div id="insp" class="hidden">
+      <button class="link" id="insp-back">All controllers</button>
       <h2 id="insp-title"></h2>
       <div class="sub" id="insp-sub"></div>
+      <div class="chipset hidden" id="insp-group"></div>
       <div id="insp-meter"></div>
       <div class="field" id="insp-does"></div>
       <div class="field" id="insp-halves"></div>
       <div class="field" id="insp-flip"></div>
+      <div class="field" id="insp-sees"></div>
       <div class="field"><button class="btn small" id="insp-move">Move to another control…</button></div>
-      <details><summary>Advanced</summary><div class="field" id="insp-adv"></div></details>
+      <details><summary>Change which one the game sees</summary><div class="field" id="insp-adv"></div></details>
     </div>
   </aside>
 </div>
@@ -528,9 +527,9 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 
   <section class="screen" data-step="4">
     <h1>What are you playing?</h1>
-    <p class="lead">For games we write settings for, you'll be done in a minute. For the rest, the game gets a clean virtual controller and you bind inside it. Gamepad-only games (Battlefield, most shooters) don't take joysticks at all — an Xbox-licensed stick can switch itself to Xbox mode for those.</p>
+    <p class="lead">Pick one, or type any name. You can add more games later. Games that only take a gamepad, like most shooters, won't see a joystick at all.</p>
     <div class="tiles" id="s4-tiles"></div>
-    <div class="chips" id="s4-soon"></div>
+    <label class="other" for="s4-other">Another game<input type="text" id="s4-other" list="game-list" maxlength="60" placeholder="Pick one, or type any name" autocomplete="off"></label>
     <div class="actions">
       <button class="btn primary" id="s4-next" disabled>Continue</button>
       <button class="link" data-back>Back</button>
@@ -570,7 +569,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
     <p class="mono lc" style="margin-top:16px">Something wrong in the game? Home shows what to fix.</p>
     <div class="actions">
       <button class="btn primary" id="s7-home">Go to Home</button>
-      <button class="btn" id="s7-sheet">See your buttons in 3D</button>
+      <button class="btn" id="s7-sheet">See your buttons</button>
     </div>
   </section>
   </div>
@@ -611,7 +610,7 @@ const A = {
   devs: [], roleWords: null, hh: null, bind: null, game: null,
   moved: {}, motionTimer: null,
   s2: { current: null, picked: null, skipped: new Set() }, s5: { choice: null }, s6: { running: false, done: false },
-  receipts: [], devRole: null, sel: null, layFilter: "ALL", laySearch: "", dismissedNew: new Set(),
+  receipts: [], sel: null, how: null, who: "all", laySearch: "", dismissedNew: new Set(),
 };
 
 /* ============================ theme ============================ */
@@ -638,9 +637,9 @@ async function call(name, ...args) {
     return r;
   } catch (e) { note("err", `${name}: ${esc(e)}`); return null; }
 }
-function receipt(text) { A.receipts.unshift(`${new Date().toLocaleTimeString()}  ${text}`); A.receipts = A.receipts.slice(0, 40); $("receipts").textContent = A.receipts.join("\n"); $("d-receipts-meta").textContent = `${A.receipts.length}`; }
+function receipt(text) { A.receipts.unshift(`${new Date().toLocaleTimeString()}  ${text}`); A.receipts = A.receipts.slice(0, 40); $("receipts").textContent = A.receipts.join("\n"); }
 function note(kind, html, sticky) {
-  const box = A.mode === "setup" ? $("msgs-setup") : $("msgs");
+  const box = A.mode === "setup" ? $("msgs-setup") : $("layouts").open ? $("msgs-layouts") : $("msgs");
   const el = document.createElement("div"); el.className = `msg ${kind}`;
   el.innerHTML = `<span>${html}</span><span class="x" title="dismiss">✕</span>`;
   el.querySelector(".x").onclick = () => el.remove();
@@ -658,7 +657,7 @@ async function poll() {
     try { A.S = await a.state(); render(); } catch (e) {}
     busy = false;
   }
-  const fast = A.view === "overlay" || A.view === "photo" || A.view === "three" || A.mode === "setup" && A.step === 3 || A.view === "devices" && A.devRole || A.sel || A.view === "details";
+  const fast = A.mode === "setup" ? A.step === 3 : A.view !== "home";
   setTimeout(poll, paused ? 120 : (fast ? 40 : 250));
 }
 
@@ -667,33 +666,27 @@ function showMode(mode) {
   A.mode = mode;
   $("shell").classList.toggle("hidden", mode !== "app");
   $("setup").classList.toggle("hidden", mode !== "setup");
-  if (mode === "app") { nav(A.view || "home"); refreshBindings(); refreshHidHide(); refreshDevices(false); }
+  if (mode === "app") { nav(A.view || "home"); refreshBindings(); refreshHidHide(); refreshDevices(false); refreshOverlay(); }
 }
-function nav(view) {
-  if (A.view === "devices" && view !== "devices") { /* keep devRole for return */ }
+function nav(view, how) {                                      // home | controllers | overlay | settings; how: three | photo | list
   A.view = view;
-  document.querySelectorAll(".navbtn").forEach(b => b.classList.toggle("on", b.dataset.view === view));
+  document.querySelectorAll(".navbtn").forEach(b => { b.classList.toggle("on", b.dataset.view === view); b.setAttribute("aria-current", b.dataset.view === view ? "page" : "false"); });
   document.querySelectorAll("#stage .view").forEach(v => v.classList.toggle("on", v.id === "v-" + view));
+  $("shell").classList.toggle("wide", view !== "controllers");
   if ($("stage").scrollTo) $("stage").scrollTo(0, 0);
-  if (view === "devices") renderDevices();
-  if (view === "game") renderGame();
-  if (view === "layout") renderEditor();
-  if (view === "details") refreshHidHide();
   if (view === "home") renderHome();
-  $("shell").classList.toggle("wide", view === "overlay" || view === "three" || view === "photo");
-  if (view === "overlay" || view === "three" || view === "photo") refreshOverlay();
-  if (view === "photo") Photo.enter();
-  if (A.three) A.three.run(view === "three");
+  if (view === "settings") { gameSig = ""; renderSettings(); refreshHidHide(); }
+  if (view === "overlay" || view === "controllers") refreshOverlay();
+  if (view === "controllers") showAs(how || A.how || bestHow()); else if (A.three) A.three.run(false);
 }
 document.querySelectorAll(".navbtn").forEach(b => b.onclick = () => nav(b.dataset.view));
 $("nav-setup").onclick = () => { showMode("setup"); go(1); };
 $("nav-console").onclick = () => call("open_console");
 $("engine").onclick = () => call("toggle", !(A.S && A.S.enabled));
-$("engine").onkeydown = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); $("engine").click(); } };
 function setupComplete() {
   const s = A.S; if (!s) return false;
   const roles = s.roles || [];
-  return roles.length > 0 && roles.every(r => (s.layouts[r] || {}).axes > 0) && !!s.profile_info;
+  return roles.length > 0 && roles.every(taught) && !!s.profile_info;
 }
 function go(step) {
   if (A.step === 2 && step !== 2) stopMotion();
@@ -713,7 +706,7 @@ async function refreshDevices(scan) {
   if (scan) r = await a.devices();
   A.devs = (r && r.devices) || [];
   if (!A.roleWords) A.roleWords = await a.role_words();
-  if (A.mode === "app") { renderNewDevice(); if (A.view === "devices") renderDevices(); }
+  if (A.mode === "app") { renderNewDevice(); if (A.view === "controllers") renderDevices(); }
 }
 function devRow(d, extra, clickable) {
   const word = d.role ? (d.role_word || d.role) : "";
@@ -726,7 +719,7 @@ function devRow(d, extra, clickable) {
 }
 function startMotion() {
   if (A.motionTimer) return;
-  call("devices_watch", true).then(r => { if (r && r.watching === 0 && A.devs.some(d => d.present)) note("warn", "Couldn't open the controllers to watch them — another program may hold them, or the hiding cloak is on and this app is not on its list (Details › Hiding)."); });
+  call("devices_watch", true).then(r => { if (r && r.watching === 0 && A.devs.some(d => d.present)) note("warn", "Couldn't open the controllers to watch them — another program may hold them, or the hiding cloak is on and this app is not on its list (Settings, under Hiding)."); });
   A.motionTimer = setInterval(async () => {
     const a = api(); if (!a) return;
     const r = await a.devices_moved(); const now = Date.now();
@@ -853,7 +846,7 @@ function renderS3() {
           <button class="btn ${learned ? "" : "primary"} small" ${connected && !cal ? "" : "disabled"} onclick="call('calibrate_start','${esc(role)}')">${learned ? lay.auto ? "Teach anyway" : "Redo" : "Teach"}</button></div></div>`;
       return `<div class="card" style="margin-bottom:12px"><div class="eyebrow">${esc(CLASS_WORD[cap.klass] || "Controller")} · ${esc(cap.name || "")}</div><h3>${esc(cap.word || role)}</h3>${body}</div>`;
     }).join("") || `<div class="card">No devices named yet — go Back.</div>`;
-    $("s3-next").disabled = !roles.length || !roles.every(r => ((s.layouts || {})[r] || {}).axes > 0) || !!cal;
+    $("s3-next").disabled = !roles.length || !roles.every(taught) || !!cal;
   }
   if (cal) {
     const pct = Math.round(100 * cal.index / Math.max(1, cal.total));
@@ -873,20 +866,22 @@ $("s3-next").onclick = () => go(4);
 $("s3-skip").onclick = () => go(4);
 document.addEventListener("keydown", e => { if (A.S && A.S.calibration && e.key === "Enter" && e.target === document.body) call("calibrate_next", false); });
 
-const SOON = ["DCS World", "MSFS 2024", "X-Plane 12", "IL-2", "Assetto Corsa", "iRacing"];
-function enterS4() {
-  const games = (A.S && A.S.games) || []; const cur = A.S && A.S.profile_info;
-  A.game = A.game || (cur ? cur.game : null);
-  $("s4-tiles").innerHTML = games.map(g => `<button class="tile ${A.game === g.id ? "on" : ""}" data-g="${esc(g.id)}"><div class="t">${esc(g.label)}</div><div class="d">${g.binds ? "We write its settings file for you." : "Clean virtual controller — bind inside the game."}</div></button>`).join("");
-  document.querySelectorAll("#s4-tiles .tile").forEach(t => t.onclick = () => { A.game = t.dataset.g; enterS4(); });
-  $("s4-soon").innerHTML = SOON.map(n => `<span class="chip" title="Adapter planned — until then, pick 'Other game' and bind inside it">${esc(n)} · soon</span>`).join("");
+async function enterS4() {
+  const cur = A.S && A.S.profile_info, g = await loadGames();
+  A.game = A.game || (cur ? cur.game === "vjoy-only" ? cur.game_label : cur.game : null);
+  const tiles = [...g.known.map(k => [k.id, k.label, k.binds ? "We write its settings file for you." : "You bind inside the game. We read the names back."]), ...g.here.slice(0, 7).map(n => [n, n, "On this PC. You bind inside the game."])];
+  const typed = !!A.game && !tiles.some(t => t[0] === A.game);
+  $("s4-tiles").innerHTML = tiles.map(([id, label, d]) => `<button class="tile ${A.game === id ? "on" : ""}" data-g="${esc(id)}"><div class="t">${esc(label)}</div><div class="d">${esc(d)}</div></button>`).join("");
+  document.querySelectorAll("#s4-tiles .tile").forEach(t => t.onclick = () => { A.game = t.dataset.g; $("s4-other").value = ""; enterS4(); });
+  if (document.activeElement !== $("s4-other")) $("s4-other").value = typed && A.game !== "Another game" ? A.game : "";
   $("s4-next").disabled = !A.game;
 }
+$("s4-other").oninput = e => { A.game = e.target.value.trim() || null; enterS4(); };
 $("s4-next").onclick = async () => {
-  const s = A.S; const list = (s && s.profiles) || [];
-  const existing = list.filter(p => p.game === A.game).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""))[0];
+  const s = A.S, want = String(A.game).toLowerCase(), known = (games.known.find(k => k.id === A.game || k.label.toLowerCase() === want) || {}).id;
+  const existing = (s.profiles || []).filter(p => known ? p.game === known : p.game_label.toLowerCase() === want).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""))[0];
   if (existing && !(s.profile_info && s.profile_info.name === existing.name)) await call("profile_select", existing.name);
-  if (!existing) { const label = ((s.games || []).find(g => g.id === A.game) || {}).label || "Layout"; const r = await call("profile_new", label, A.game, true); if (r && r.error) { note("err", esc(r.error)); return; } }
+  if (!existing) { const r = await call("profile_new", freeName(known ? games.known.find(k => k.id === known).label : A.game), known || A.game, true); if (!r || r.error) return; }
   const fit = await call("layout_fit"); if (fit && fit.error) return;
   go(5);
 };
@@ -902,7 +897,7 @@ async function enterS5() {
   tiles.push({ id: "community", t: "Community layout", d: "Layouts other people share for your devices and game. Opens in a later release.", soon: true });
   if (hasBinds) tiles.push({ id: "own", t: "My own game settings", d: "Use a file the game already wrote from your in-game bindings." });
   tiles.push({ id: "package", t: "A BindStudio file", d: "Someone sent you a .bindstudio file." });
-  tiles.push({ id: "blank", t: "Blank", d: hasBinds ? "Every control unbound; set them in Layout." : "Clean virtual controller, numbered 1:1." });
+  tiles.push({ id: "blank", t: "Blank", d: hasBinds ? "Nothing on any button yet. Set them under Controllers." : "Clean virtual controller, numbered 1:1." });
   A.s5.choice = A.s5.choice || (bound ? "keep" : (hasBinds ? null : "blank"));
   $("s5-tiles").innerHTML = tiles.map(t => `<button class="tile ${t.soon ? "soon" : ""} ${A.s5.choice === t.id ? "on" : ""}" data-c="${t.id}" ${t.soon ? "disabled" : ""}><div class="t">${esc(t.t)}</div><div class="d">${esc(t.d)}</div></button>`).join("");
   document.querySelectorAll("#s5-tiles .tile:not(.soon)").forEach(t => t.onclick = () => chooseS5(t.dataset.c));
@@ -971,216 +966,244 @@ function enterS7() {
        <div class="row"><span class="tick ok">2</span><span>If the game was already open, restart it once so it sees the virtual controllers.</span></div>
        <div class="row"><span class="tick ok">3</span><span>Fly.</span></div>`
     : `<div class="row"><span class="tick ok">1</span><span>In its controls, you'll see <b>vJoy Device</b> — bind to that. Your real controllers stay hidden.</span></div>
-       <div class="row"><span class="tick ok">2</span><span>Devices › your device shows which number each control is, while you bind.</span></div>`;
+       <div class="row"><span class="tick ok">2</span><span>Press a button and Bind Studio shows, under Controllers, which number the game sees.</span></div>`;
 }
 $("s7-home").onclick = () => showMode("app");
-$("s7-sheet").onclick = () => { showMode("app"); nav("three"); };
+$("s7-sheet").onclick = () => { showMode("app"); nav("controllers"); };
 
 /* ============================ home ============================ */
-const cardSig = {};
-function card(id, lines, actions) {
-  const el = $(id);
-  const sig = JSON.stringify([lines, actions.map(a => [a.id, a.label, !!a.primary])]);
-  el._actions = actions;
-  if (cardSig[id] === sig) return;
-  cardSig[id] = sig;
-  el.querySelector(".status").innerHTML = lines.map(([state, text]) => `<div class="row"><span class="tick ${state}">${state === "ok" ? "✓" : state === "bad" ? "!" : ""}</span><span>${text}</span></div>`).join("");
-  el.querySelector(".actions").innerHTML = actions.map(a => `<button class="btn small ${a.primary ? "primary" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join("");
-  el.querySelectorAll("[data-act]").forEach(b => b.onclick = () => { const a = (el._actions || []).find(x => x.id === b.dataset.act); if (a) a.run(); });
+/* One list: what is ready, what isn't, and the one button that fixes it. */
+const cap1 = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+const wordOf = role => ((A.S && A.S.caps || {})[role] || {}).word || role;
+const plugged = role => !!(A.S && A.S.sticks[role] && A.S.sticks[role].connected);
+const taught = role => (((A.S && A.S.layouts) || {})[role] || {}).axes > 0 || (((A.S && A.S.layouts) || {})[role] || {}).buttons > 0;
+const teach = () => { showMode("setup"); go(3); };
+const lookAgain = () => call("reconnect").then(() => refreshDevices(true));
+function deviceState(role) {                                   // [fine?, what to say]
+  const s = A.S, lay = s.layouts[role] || {};
+  if (!plugged(role)) return [false, s.stick_errors && s.stick_errors[role] ? "Not plugged in, or hidden from this app" : "Not plugged in"];
+  if (!taught(role)) return [false, "Its buttons are not known yet"];
+  return [true, lay.auto || lay.own ? "Ready" : "Ready, with the buttons of a matching one"];
 }
-function deviceLines(s) {
-  const roles = s.roles || []; const lines = [];
+function gamePart(s) {                                         // the layout and its game
+  const pi = s.profile_info, ds = (pi && pi.deploy_status) || {};
+  if (!pi) return { id: "layout", state: "bad", title: "No layout yet", text: "Pick a game to make one.", acts: [{ id: "setup2", label: "Set up", primary: true, run: () => { showMode("setup"); go(4); } }] };
+  const row = { id: "layout", state: "ok", title: pi.name, text: "", acts: [] }, did = pi.updated_age ? ` Last change ${esc(pi.updated_age)}.` : "";
+  const pull = { id: "pull", label: "Take the game's changes", run: async () => { const r = await call("profile_pull"); if (r && r.note) note(r.note.includes("WARNING") ? "warn" : "ok", esc(r.note)); refreshBindings(); } };
+  const push = (label = "Save to game") => ({ id: "push", label, primary: true, run: () => call("profile_deploy").then(refreshBindings) });
+  if (!pi.has_binds) row.text = `For ${esc(pi.game_label)}. You bind the buttons inside the game.${did}`;
+  else if (ds.code === "stale") Object.assign(row, { state: "bad", text: `${esc(pi.game_label)} has a different copy. Something changed in the game, or here.`, acts: [pull, push("Keep mine")] });
+  else if (ds.code === "missing") Object.assign(row, { state: "bad", text: `Not saved to ${esc(pi.game_label)} yet.`, acts: [push()] });
+  else if (ds.code === "no-folder") Object.assign(row, { state: "bad", text: `The folder where ${esc(pi.game_label)} keeps its binds was not found.`, acts: [{ id: "find", label: "Find it", primary: true, run: () => call("pick_deploy_dir") }] });
+  else row.text = `Saved to ${esc(pi.game_label)} as the preset "${esc(pi.preset)}".${did}`;
+  if (row.state === "ok") row.acts.push({ id: "edit", label: "Change buttons", run: () => nav("controllers") });
+  return row;
+}
+function homeRows(s) {
+  const roles = s.roles || [], out = [];
   for (const r of roles) {
-    const cap = s.caps[r] || {}; const st = s.sticks[r]; const lay = s.layouts[r] || {};
-    const name = `<b>${esc(cap.word || r)}</b> · ${esc(cap.name || "")}`;
-    const status = !(st && st.connected) ? `not plugged in${s.stick_errors && s.stick_errors[r] ? " (or hidden from this app)" : ""}`
-                 : !(lay.axes > 0) ? "not taught yet" : `${lay.auto ? "ready" : `taught${lay.own ? "" : " (borrowed layout)"}`} · live`;
-    lines.push([/^(taught|ready)/.test(status) ? "ok" : "bad", `${name} — ${status}.`, r, status]);
+    const [fine, text] = deviceState(r), again = { id: "recon", label: "Look again", run: lookAgain };
+    out.push({ id: "dev-" + r, state: fine ? "ok" : "bad", title: `${cap1(wordOf(r))}: ${(s.caps[r] || {}).name || "controller"}`, text: text + ".",
+      acts: fine ? [] : plugged(r) ? [{ id: "teach", label: "Teach it", primary: true, run: teach }] : [again] });
   }
-  return lines;
+  if (!roles.length) out.push({ id: "dev", state: "bad", title: "No controllers yet", text: "Plug one in and give it a job.", acts: [{ id: "setup", label: "Set up", primary: true, run: () => { showMode("setup"); go(1); } }] });
+  out.push(gamePart(s));
+  const vd = s.vjoy_devices || [], vjoy = { id: "vjoy", state: "ok", title: "Virtual controllers", text: `The game sees ${vd.length === 1 ? "one" : vd.length}, and Bind Studio moves ${vd.length === 1 ? "it" : "them"}.`, acts: [] };
+  const fix = label => [{ id: "vj", label, primary: true, run: () => call("vjoy_setup").then(() => call("reconnect")) }];
+  if (s.vjoy_error) Object.assign(vjoy, { state: "bad", text: "The driver that makes them isn't loaded.", acts: fix("Set up") });
+  else if (vd.some(d => d.mismatch || d.twin)) Object.assign(vjoy, { state: "bad", text: "They aren't set up the way this layout expects.", acts: fix("Fix") });
+  if (s.vjoy_error || vd.length) out.push(vjoy);
+  const hh = A.hh;
+  if (hh && !hh.error) {
+    const row = { id: "hide", state: "ok", title: "Hiding", text: "Games see only the virtual controllers, so nothing counts twice.", acts: [] };
+    if (!hh.installed) Object.assign(row, { state: "bad", text: "Games see your real controllers too, so every press can count twice. HidHide fixes that.", acts: [{ id: "hh", label: "How to fix", run: () => note("warn", "Install HidHide from github.com/nefarius/HidHide/releases, then press Hide them.", true) }] });
+    else if (!(hh.app_listed && hh.all_hidden && hh.cloak)) Object.assign(row, { state: "bad", text: "Games may see your real controllers too, so a press can count twice.", acts: [{ id: "hide", label: "Hide them", primary: true, run: hideThem }] });
+    out.push(row);
+  }
+  if (!s.enabled) out.push({ id: "engine", state: "bad", title: "The engine is off", text: s.error ? esc(s.error) : "Nothing reaches the game until it is on.", acts: [{ id: "on", label: "Turn it on", primary: true, run: () => call("toggle", true) }] });
+  return out;
 }
+let homeSig = "";
 function renderHome() {
   const s = A.S; if (!s || A.mode !== "app") return;
-  const roles = s.roles || [];
-  const lines = deviceLines(s).map(l => [l[0], l[1]]), acts = [];
-  if (!roles.length) { lines.push(["bad", "No controllers named yet."]); acts.push({ id: "setup", label: "Set up", primary: true, run: () => { showMode("setup"); go(1); } }); }
-  else {
-    acts.push({ id: "open", label: "See devices", run: () => nav("devices") });
-    if (roles.some(r => !(s.sticks[r] && s.sticks[r].connected))) acts.push({ id: "recon", label: "Look again", run: () => call("reconnect") });
-    if (roles.some(r => !((s.layouts[r] || {}).axes > 0))) acts.push({ id: "teach", label: "Teach", primary: true, run: () => { showMode("setup"); go(3); } });
-  }
-  card("c-dev", lines, acts);
-  $("dot-devices").className = "dot " + (lines.some(l => l[0] === "bad") ? "bad" : "");
-  const pi = s.profile_info; const ds = (pi && pi.deploy_status) || {};
-  $("c-lay-name").textContent = pi ? pi.name : "Layout";
-  const l2 = [], a2 = [];
-  if (!pi) { l2.push(["bad", "No layout yet."]); a2.push({ id: "setup2", label: "Set up", primary: true, run: () => { showMode("setup"); go(4); } }); }
-  else {
-    const rowsAll = (A.bind && A.bind.rows) || [];
-    const bound = rowsAll.filter(r => r.functions && r.functions.length).length;
-    const main = rowsAll.filter(r => !r.half).length;
-    l2.push(["ok", pi.has_binds
-      ? `${esc(pi.game_label)} · ${bound} controls doing something${pi.updated_age ? ` · edited ${esc(pi.updated_age)}` : ""}.`
-      : `${esc(pi.game_label)} · ${main} controls reach the game 1:1 — bind them inside it${pi.updated_age ? ` · edited ${esc(pi.updated_age)}` : ""}.`]);
-    if (pi.has_binds) {
-      if (ds.code === "stale") { l2.push(["bad", "The game's copy differs — you changed things in the game, or here."]); a2.push({ id: "pull", label: "Take the game's changes", run: async () => { const r = await call("profile_pull"); if (r && r.note) note(r.note.includes("WARNING") ? "warn" : "ok", esc(r.note)); refreshBindings(); } }); a2.push({ id: "push", label: "Keep mine — save to game", primary: true, run: () => call("profile_deploy").then(refreshBindings) }); }
-      else if (ds.code === "missing") { l2.push(["bad", "Not saved to the game yet."]); a2.push({ id: "push2", label: "Save to game", primary: true, run: () => call("profile_deploy").then(refreshBindings) }); }
-      else if (ds.code === "synced") l2.push(["ok", `Saved to the game as preset "${esc(pi.preset)}".`]);
-    }
-    a2.push({ id: "edit", label: "Edit", run: () => nav("layout") });
-    a2.push({ id: "share", label: "Share", run: async () => { const r = await call("profile_export"); if (r && r.note) note("ok", esc(r.note)); } });
-  }
-  card("c-lay", l2, a2);
-  $("dot-layout").className = "dot " + (l2.some(l => l[0] === "bad") ? "bad" : "");
-  $("c-game-name").textContent = pi ? pi.game_label : "Game";
-  const [l3, a3] = gameLines(s);
-  card("c-game", l3, a3);
-  $("dot-game").className = "dot " + (l3.some(l => l[0] === "bad") ? "bad" : "");
-}
-function gameLines(s) {
-  const pi = s.profile_info; const ds = (pi && pi.deploy_status) || {}; const l3 = [], a3 = [];
-  if (pi && pi.has_binds && ds.code === "no-folder") { l3.push(["bad", "Game folder not found."]); a3.push({ id: "find", label: "Find it", primary: true, run: () => call("pick_deploy_dir") }); }
-  const hh = A.hh;
-  if (hh && !hh.installed) { l3.push(["bad", "The game can see your real controllers too — HidHide isn't installed."]); a3.push({ id: "hh", label: "How to fix", run: () => note("warn", "Install HidHide from github.com/nefarius/HidHide/releases, then press Hide them.", true) }); }
-  else if (hh && !(hh.app_listed && hh.all_hidden && hh.cloak)) { l3.push(["bad", "The game may see your real controllers as well (double inputs)."]); a3.push({ id: "hide", label: "Hide them", primary: true, run: async () => { const r = await call("hidhide_setup"); if (r && r.ok) { note("ok", esc(r.note)); call("reconnect"); } refreshHidHide(); } }); }
-  else if (hh) l3.push(["ok", "Only the virtual controllers are visible to games."]);
-  const vd = s.vjoy_devices || [];
-  if (s.vjoy_error) { l3.push(["bad", "The virtual controller driver isn't loaded."]); a3.push({ id: "vj", label: "Set up", run: () => call("vjoy_setup").then(() => call("reconnect")) }); }
-  else if (vd.some(d => d.mismatch || d.twin)) { l3.push(["bad", "The virtual controllers aren't set up the way this layout expects."]); a3.push({ id: "vj2", label: "Fix", primary: true, run: () => call("vjoy_setup").then(() => call("reconnect")) }); }
-  else if (vd.length) l3.push(["ok", `${vd.length} virtual controller${vd.length === 1 ? "" : "s"} for the game to see.`]);
-  if (!s.enabled) { l3.push(["bad", s.error ? `Engine is off: ${esc(s.error)}` : "Engine is off — nothing reaches the game."]); a3.push({ id: "on", label: "Turn it on", primary: true, run: () => call("toggle", true) }); }
-  return [l3, a3];
+  const rows = homeRows(s), bad = rows.filter(r => r.state === "bad"), pi = s.profile_info, ov = A.ov;
+  $("dot-home").className = "dot " + (bad.length ? "bad" : "");
+  $("dot-controllers").className = "dot " + ((s.roles || []).some(r => !deviceState(r)[0]) ? "bad" : "");
+  if (A.view !== "home") return;
+  if (ov) rows.push({ id: "overlay", state: "", title: "Overlay", text: ov.running ? "On. Scroll Lock hides or shows it." : "Your buttons on top of the game. Off right now.", acts: [{ id: "ov", label: ov.running ? "Turn it off" : "Turn it on", run: () => overlayDo("overlay_set", { on: !(A.ov && A.ov.running) }) }] });
+  $("h-rows")._acts = Object.fromEntries(rows.flatMap(r => r.acts.map(a => [r.id + "/" + a.id, a.run])));
+  const sig = JSON.stringify([rows, pi && [pi.game_label, pi.has_binds, pi.preset]]);
+  if (sig === homeSig) return; homeSig = sig;
+  $("h-title").innerHTML = bad.length > 1 ? `${bad.length} things to fix` : bad.length ? "One thing to fix" : pi ? `Ready for ${esc(pi.game_label)}` : "Ready";
+  $("h-lead").innerHTML = bad.length ? "Each one has a button that fixes it." : pi && pi.has_binds ? `In the game's controls, pick the preset <b>${esc(pi.preset)}</b>.` : "Start the game and play.";
+  $("h-rows").innerHTML = rows.map(r => `<div class="hrow" id="h-${esc(r.id)}"><span class="tick ${r.state}">${r.state === "ok" ? "✓" : r.state === "bad" ? "!" : ""}</span><div><b>${esc(r.title)}</b><div class="d">${r.text}</div></div>
+    <div class="a">${r.acts.map(a => `<button class="btn small ${a.primary ? "primary" : ""}" data-act="${esc(r.id)}/${a.id}">${esc(a.label)}</button>`).join("")}</div></div>`).join("");
+  $("h-rows").querySelectorAll("[data-act]").forEach(b => b.onclick = () => { const f = $("h-rows")._acts[b.dataset.act]; if (f) f(); });
 }
 
-/* ============================ devices view + device page ============================ */
-/* Each device is an accordion row: click to open it in place (one open at a time). The
-   open row grows a body with that device's live controls; clicking a control selects it
-   in the inspector. */
+/* ============================ controllers ============================ */
+/* The same controls three ways: 3D model, photo, list. Picking one anywhere, or
+   pressing it on the real thing, fills the panel on the right. */
+const models = () => A.ov ? A.ov.all.panels.filter(p => p.velocityone) : [];
+const bestHow = () => !A.ov || models().length ? "three" : "photo";
+const nameKey = (role, kind, number, direction) => [role, kind, number, direction].filter(Boolean).join(".");
+const gameName = (role, kind, number, direction) => ((A.ov && A.ov.all.controls) || {})[nameKey(role, kind, number, direction)] || { text: "", minor: "", own: false };
+const ownsNames = () => A.bind && A.bind.has_binds === false;   // no binds file: what a button does is a name, typed here or read from the game
+function controlName(role, kind, number) {
+  const l = ((A.S && A.S.labels) || {})[role] || {}, t = l[`${kind}.${number}`];
+  return cap1(t || (kind === "axis" ? AXIS_DEFAULT[number] || `axis ${number}` : kind === "hat" ? (number === 1 ? "hat" : `hat ${number}`) : `button ${number}`));
+}
+function showAs(how) {
+  if (how === "three" && A.ov && !models().length) how = "photo";
+  A.how = how; $("v-controllers").dataset.how = how;
+  if (how === "photo") Photo.enter(A.who);
+  if (how === "list") renderEditor();
+  if (how === "three") renderThree();
+  if (A.three) A.three.run(how === "three");
+  ctlBar(); renderDevices(); renderInspector();
+}
+function choose3(el, list, now, pick) {                        // a row of choices, the picked one raised
+  const sig = JSON.stringify([list, now]); if (el._sig === sig) return; el._sig = sig;
+  el.innerHTML = list.map(([v, label]) => `<button class="${v === now ? "on" : ""}" aria-pressed="${v === now}" data-v="${esc(v)}">${esc(label)}</button>`).join("");
+  el.querySelectorAll("button").forEach(b => b.onclick = () => pick(b.dataset.v));
+}
+function ctlBar() {
+  const s = A.S; if (!s) return;
+  const roles = s.roles || [], how = A.how;
+  if (!roles.includes(A.who)) A.who = "all";
+  $("ctl-how").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.how === how); b.setAttribute("aria-pressed", String(b.dataset.how === how)); b.classList.toggle("hidden", b.dataset.how === "three" && !!A.ov && !models().length); });
+  const have = how === "three" ? roles.filter(r => models().some(p => p.role === r)) : roles, each = have.map(r => [r, cap1(wordOf(r))]);
+  const now = how === "photo" ? Photo.role() : have.includes(A.who) ? A.who : "all";
+  choose3($("ctl-who"), have.length < 2 ? [] : how === "photo" ? each : [["all", have.length === 2 ? "Both" : "All"], ...each], now, who => {
+    A.who = who; if (A.how === "photo") Photo.show(who); if (A.how === "three" && A.three) A.three.set({ who }); if (A.how === "list") renderEditor(); ctlBar();
+  });
+  if (how !== "photo") $("ctl-hint").textContent = how === "three" ? "Drag to spin, scroll to zoom, right-drag to move. The model follows your real controller." : listHint();
+}
+$("ctl-how").querySelectorAll("button").forEach(b => b.onclick = () => showAs(b.dataset.how));
+
+/* the panel with nothing picked: every controller and how it is doing */
 let devSig = "";
 function renderDevices() {
   const s = A.S; if (!s) return;
-  if (A.devRole && !(s.roles || []).includes(A.devRole)) A.devRole = null;
-  const lines = deviceLines(s);
-  const sig = JSON.stringify([s.roles, lines, A.devRole, (s.roles || []).map(r => s.caps[r])]);
-  if (sig !== devSig) {
-    devSig = sig; pageSig = "";
-    $("devrows").innerHTML = (s.roles || []).map(r => {
-      const cap = s.caps[r] || {}; const l = lines.find(x => x[2] === r) || ["", "", r, ""];
-      const open = A.devRole === r;
-      return `<div class="devitem ${open ? "open" : ""}" data-role="${esc(r)}">
-        <div class="dev" data-role="${esc(r)}"><div class="ico">${ICONS[cap.klass] || ICONS.other}</div>
-          <div><div class="nm">${esc(cap.word || r)} <span class="mono lc">· ${esc(cap.name || "")}</span></div><div class="sub">${esc(l[3])}</div></div>
-          <span class="tick ${l[0]}">${l[0] === "ok" ? "✓" : l[0] === "bad" ? "!" : ""}</span><span class="chev">${open ? "▾" : "▸"}</span></div>
-        ${open ? `<div class="devbody" id="devbody"><div class="actions" id="dp-actions" style="margin:0 0 16px"></div><div class="controls" id="dp-controls"></div>
-          <details class="adv"><summary>Raw signal (for bug reports)</summary><div class="raw" id="dp-raw"></div></details></div>` : ""}
-      </div>`;
-    }).join("") || `<div class="card">No controllers named yet. <button class="link" onclick="showMode('setup'); go(1)">Set up</button></div>`;
-    document.querySelectorAll("#devrows .dev").forEach(el => el.onclick = () => toggleDevice(el.dataset.role));
-  }
-  if (A.devRole) renderDevicePage();
+  const roles = s.roles || [], sig = JSON.stringify(roles.map(r => [r, s.caps[r], deviceState(r), !!s.calibration]));
+  if (sig === devSig) return; devSig = sig;
+  $("devrows").innerHTML = roles.map(r => {
+    const cap = s.caps[r] || {}, [fine, text] = deviceState(r);
+    return `<div class="devrow" data-role="${esc(r)}">${ICONS[cap.klass] || ICONS.other}<div><b>${esc(cap1(wordOf(r)))}</b><small>${esc(cap.name || "")}</small><small class="${fine ? "" : "bad"}">${esc(text)}</small></div>
+      <button class="btn small ${fine || !plugged(r) ? "" : "primary"}" ${plugged(r) && !s.calibration ? "" : "disabled"} title="Show it your buttons one by one">${taught(r) ? "Teach again" : "Teach"}</button></div>`;
+  }).join("") || `<p class="hint">None yet. Add one to start.</p>`;
+  $("devrows").querySelectorAll("button").forEach(b => b.onclick = teach);
 }
-function toggleDevice(role) { A.devRole = A.devRole === role ? null : role; pageSig = ""; devSig = ""; renderDevices(); }
-function openDevice(role) { A.devRole = role; pageSig = ""; devSig = ""; nav("devices"); }
 $("dev-add").onclick = () => { showMode("setup"); go(1); };
-$("dev-look").onclick = () => call("reconnect").then(() => refreshDevices(true));
-const page = { ax: {}, bt: {}, hat: null, lastRaw: "" };
-let pageSig = "";
-function renderDevicePage() {
-  const s = A.S; const role = A.devRole; if (!s || !role || !$("dp-controls")) return;
-  const cap = s.caps[role] || {}; const lay = s.layouts[role] || {}; const st = s.sticks[role]; const labels = (s.labels || {})[role] || {};
-  const connected = !!(st && st.connected); const learned = lay.axes > 0;
-  const sig = JSON.stringify([role, cap, lay, connected, labels, !!s.calibration]);
-  if (sig !== pageSig) {
-    pageSig = sig;
-    $("dp-actions").innerHTML = `<button class="btn small ${learned ? "" : "primary"}" ${connected && !s.calibration ? "" : "disabled"} onclick="showMode('setup'); go(3)">${learned ? "Teach again" : "Teach"}</button>
-      <button class="btn small" onclick="Photo.openFor('${esc(role)}')">Photo map</button>
-      <button class="btn small" onclick="call('reconnect')">Look again</button>
-      <span class="mono lc" style="align-self:center">${connected ? "connected" : "not plugged in (or hidden from this app)"} · ${learned && lay.auto ? "buttons read from the device" : learned ? `taught${lay.own ? "" : " (borrowed layout)"}` : "not taught yet"}</span>`;
-    const nAx = cap.axes || 8, nBt = cap.buttons || 24, nHat = cap.hats || 1;
-    page.ax = {}; page.bt = {}; page.hat = null;
-    let html = `<div><div class="group"><h4>Axes</h4>`;
-    for (const i of lay.auto && lay.axis_numbers || Array.from({ length: nAx }, (_, i) => i + 1)) html += `<div class="ctl unknown" data-kind="axis" data-n="${i}"><span class="nm">${esc(labels["axis." + i] || AXIS_DEFAULT[i] || "Axis " + i)}</span><span class="meter"><i></i></span><span class="val">—</span></div>`;
-    html += `</div>${nHat ? `<div class="group"><h4>Hat</h4><div class="hatrow" data-kind="hat" data-n="1"><div class="hat">${Array.from({ length: 8 }, (_, d) => `<span class="seg" style="transform:rotate(${d * 45}deg)"></span>`).join("")}</div><span class="mono lc">${esc(labels["hat.1"] || "hat")}</span></div></div>` : ""}</div>`;
-    html += `<div><div class="group"><h4>Buttons</h4><div class="btngrid">`;
-    for (let i = 1; i <= nBt; i++) html += `<div class="b unknown" data-kind="button" data-n="${i}" title="${esc(labels["button." + i] || "Button " + i)}">${i}</div>`;
-    html += `</div></div></div>`;
-    $("dp-controls").innerHTML = html;
-    document.querySelectorAll("#dp-controls [data-kind]").forEach(el => {
-      const kind = el.dataset.kind, n = +el.dataset.n;
-      if (kind === "axis") page.ax[n] = el; else if (kind === "button") page.bt[n] = el; else page.hat = el;
-      el.onclick = () => select({ role, kind, number: n });
-    });
-  }
-  for (let i = 1; i <= (cap.axes || 8); i++) { const el = page.ax[i]; if (!el) continue;
-    const endless = ((st && st.endless) || []).includes(i);
-    if (endless && st && st.deltas && st.deltas[String(i)] !== undefined) setAxis(el, Math.max(-1, Math.min(1, st.deltas[String(i)] * 40))); else setAxis(el, st ? st.axes[String(i)] : undefined); }
-  for (let i = 1; i <= (cap.buttons || 24); i++) { const el = page.bt[i]; if (el) setButton(el, st ? st.buttons[String(i)] : undefined); }
-  if (page.hat) setHat(page.hat.querySelector(".hat"), st ? st.hats["1"] : null);
-  const hex = (st && st.raw) || ""; if (hex !== page.lastRaw && $("dp-raw").closest("details").open) { $("dp-raw").innerHTML = rawCells(hex, "page-" + role); page.lastRaw = hex; }
-  document.querySelectorAll("#dp-controls [data-kind]").forEach(el => el.classList.toggle("sel", !!A.sel && A.sel.role === role && A.sel.kind === el.dataset.kind && A.sel.number === +el.dataset.n));
+$("dev-look").onclick = lookAgain;
+
+/* pressing a button on the real controller picks it here */
+let downNow = null, windowActive = true;
+window.addEventListener("blur", () => { windowActive = false; }); window.addEventListener("focus", () => { windowActive = true; });
+function pickPressed(s) {
+  const down = new Set();
+  for (const r of s.roles || []) { const st = s.sticks[r] || {}; for (const n in st.buttons || {}) if (st.buttons[n]) down.add(`${r}|button|${n}`); for (const n in st.hats || {}) if (st.hats[n] != null) down.add(`${r}|hat|${n}`); }
+  const fresh = downNow && [...down].find(k => !downNow.has(k)); downNow = down;
+  if (!fresh || !windowActive || moving || A.how === "photo" && Photo.marking() || document.querySelector("dialog[open]") || /^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName)) return;
+  const [role, kind, number] = fresh.split("|"); select({ role, kind, number: +number });
+  const row = document.querySelector("#edit tr.sel"); if (A.how === "list" && row && row.scrollIntoView) row.scrollIntoView({ block: "center" });
 }
 function setAxis(row, v) {
   const fill = row.querySelector(".meter > i"), val = row.querySelector(".val");
-  if (v === undefined || v === null) { row.classList.add("unknown"); fill.style.width = "0"; if (val) val.textContent = "—"; return; }
-  row.classList.remove("unknown"); const pct = v * 50;
-  fill.style.left = pct < 0 ? `${50 + pct}%` : "50%"; fill.style.width = `${Math.abs(pct)}%`; if (val) val.textContent = (v >= 0 ? "+" : "") + v.toFixed(3);
+  if (v === undefined || v === null) { row.classList.add("unknown"); fill.style.width = "0"; if (val) val.textContent = "–"; return; }
+  row.classList.remove("unknown"); const pct = Math.max(-1, Math.min(1, v)) * 50;
+  fill.style.left = pct < 0 ? `${50 + pct}%` : "50%"; fill.style.width = `${Math.abs(pct)}%`; if (val) val.textContent = `${Math.round(v * 100)}%`;
 }
 function setButton(cell, v) { if (v === undefined) { cell.classList.add("unknown"); cell.classList.remove("on"); return; } cell.classList.remove("unknown"); cell.classList.toggle("on", !!v); }
 function setHat(h, d) { if (!h) return; [...h.querySelectorAll(".seg")].forEach((s, i) => s.classList.toggle("on", d === i)); }
+function axisNow(st, n) {                                      // a wheel that turns forever shows how fast it turns
+  if (!st) return undefined; const k = String(n);
+  return (st.endless || []).includes(n) && st.deltas && st.deltas[k] !== undefined ? Math.max(-1, Math.min(1, st.deltas[k] * 40)) : (st.axes || {})[k];
+}
 
-/* ============================ inspector ============================ */
+/* ============================ the picked control ============================ */
 let inspSig = "";
-function select(sel) { A.sel = sel; inspSig = ""; renderInspector(); if (A.view === "devices") renderDevicePage(); if (A.view === "layout") markRow(); }
+function select(sel) {
+  A.sel = sel; inspSig = ""; renderInspector(); markRow();
+}
+/* a part of the picture can hold several controls: a lever with a click at each end, a hat you can press */
+function selectPart(role, list) {
+  const group = []; for (const c of list) if (!group.some(g => g.kind === c.kind && g.number === c.number)) group.push({ kind: c.kind, number: c.number });
+  if (group.length) select({ role, ...group[0], group });
+}
+$("insp-back").onclick = () => select(null);
 function rowFor(sel, half, direction) {
   return (A.bind && A.bind.rows || []).find(r => r.role === sel.role && r.kind === sel.kind && r.number === sel.number && (r.half || null) === (half || null) && (r.direction || null) === (direction || null));
 }
+const anyRow = sel => rowFor(sel) || (A.bind && A.bind.rows || []).find(r => r.role === sel.role && r.kind === sel.kind && r.number === sel.number);
+function seenAs(r, direction) {                                // what to look for when binding inside the game
+  if (!r) return "";
+  if (!ownsNames()) return r.sees || r.key || "";
+  return `vJoy ${r.device}, ` + (r.kind === "axis" ? `axis ${VJOY_AXES[r.target - 1] || r.target}` : r.kind === "hat" ? `hat ${r.target}${direction ? " " + direction.toLowerCase() : ""}` : `button ${r.target}`);
+}
+async function rename(role, kind, number, direction, text) {   // empty = back to the game's own name, or to nothing
+  await overlayDo("overlay_name", role, kind, number, direction || null, text.trim() || null);
+}
+const nameBox = (sel, d) => `<input type="text" maxlength="60" data-d="${d || ""}" value="${esc(gameName(sel.role, sel.kind, sel.number, d).text)}" placeholder="Nothing yet" aria-label="${d ? `What ${d.toLowerCase()} does` : "What it does"}">`;
 function renderInspector() {
   const sel = A.sel, s = A.S;
   $("insp-empty").classList.toggle("hidden", !!sel); $("insp").classList.toggle("hidden", !sel);
   if (!sel || !s) return;
-  const cap = s.caps[sel.role] || {}; const labels = (s.labels || {})[sel.role] || {};
-  const name = sel.kind === "axis" ? (labels["axis." + sel.number] || AXIS_DEFAULT[sel.number] || "Axis " + sel.number) : sel.kind === "hat" ? (labels["hat.1"] || "hat") : (labels["button." + sel.number] || "Button " + sel.number);
-  const sig = JSON.stringify([sel, name, A.bind && A.bind.rows && A.bind.rows.length, cap.word]);
+  if (!(s.roles || []).includes(sel.role)) { A.sel = null; return renderInspector(); }
+  const b = A.bind, info = s.profile_info || {}, name = controlName(sel.role, sel.kind, sel.number);
+  const sig = JSON.stringify([sel, name, b && b.rows && b.rows.length, wordOf(sel.role), info.game_label, info.name]);
   if (sig !== inspSig) {
     inspSig = sig;
-    $("insp-title").textContent = name;
-    $("insp-sub").textContent = `${cap.word || sel.role} · ${cap.name || ""}`;
-    $("insp-meter").innerHTML = sel.kind === "axis" ? `<div class="ctl unknown" style="grid-template-columns:1fr 60px;cursor:default;padding:0"><span class="meter big"><i></i></span><span class="val">—</span></div>`
-      : sel.kind === "hat" ? `<div class="hatrow" style="cursor:default;padding:0"><div class="hat">${Array.from({ length: 8 }, (_, d) => `<span class="seg" style="transform:rotate(${d * 45}deg)"></span>`).join("")}</div></div>`
-      : `<div class="row" style="display:flex;align-items:center;gap:10px"><span class="lamp" id="insp-lamp"></span><span class="mono lc">lights when pressed</span></div>`;
-    const b = A.bind;
-    if (!b || b.error || b.has_binds === false) {
-      const r = rowFor(sel); $("insp-does").innerHTML = `<label class="lbl">In the game</label><div class="mono lc">${b && b.has_binds === false ? `bind <b>${esc((r && (r.sees || r.key)) || "")}</b> inside the game` : "…"}</div>`;
-      $("insp-halves").innerHTML = ""; $("insp-flip").innerHTML = "";
-    } else if (sel.kind === "hat") {
-      $("insp-does").innerHTML = `<label class="lbl">Does in the game</label>` + DIRS.map(d => { const r = rowFor(sel, null, d); const cur = r && r.functions[0] || ""; return `<div style="display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center;margin-top:6px"><span class="mono lc">${d}</span><select onchange="call('set_function','${esc(sel.role)}','hat',${sel.number},this.value,'${d}',null).then(refreshBindings)">${fnOptions("button", cur)}</select></div>`; }).join("");
-      $("insp-halves").innerHTML = ""; $("insp-flip").innerHTML = "";
+    $("insp-title").textContent = name; $("insp-sub").textContent = cap1(wordOf(sel.role));
+    const g = sel.group || []; $("insp-group").classList.toggle("hidden", g.length < 2);
+    $("insp-group").innerHTML = g.map((c, i) => `<button data-i="${i}" class="${c.kind === sel.kind && c.number === sel.number ? "on" : ""}">${esc(controlName(sel.role, c.kind, c.number))}</button>`).join("");
+    $("insp-group").querySelectorAll("button").forEach(x => x.onclick = () => select({ role: sel.role, ...g[+x.dataset.i], group: g }));
+    $("insp-meter").innerHTML = sel.kind === "axis" ? `<div class="ctl unknown" style="grid-template-columns:1fr 52px;cursor:default;padding:0"><span class="meter big"><i></i></span><span class="val">–</span></div>`
+      : sel.kind === "hat" ? `<div class="hat">${Array.from({ length: 8 }, (_, d) => `<span class="seg" style="transform:rotate(${d * 45}deg)"></span>`).join("")}</div>`
+      : `<div style="display:flex;align-items:center;gap:10px"><span class="lamp" id="insp-lamp"></span><span class="hint" style="margin:0">Lights up when you press it</span></div>`;
+    const r0 = anyRow(sel), q = v => `'${esc(sel.role)}','${sel.kind}',${sel.number},${v}`;
+    for (const id of ["insp-does", "insp-halves", "insp-flip", "insp-sees"]) $(id).innerHTML = "";
+    if (!b || b.error) $("insp-does").innerHTML = `<span class="hint">${esc((b && b.error) || "Loading…")}</span>`;
+    else if (!ownsNames()) {
+      if (sel.kind === "hat") $("insp-does").innerHTML = `<label class="lbl">What it does</label>` + DIRS.map(d => { const r = rowFor(sel, null, d); return `<div class="dir"><span>${d}</span><select aria-label="${d}" onchange="call('set_function',${q(`this.value,'${d}',null`)}).then(refreshBindings)">${fnOptions("button", r && r.functions[0] || "")}</select></div>`; }).join("");
+      else {
+        const r = rowFor(sel), cur = r && r.functions[0] || "";
+        $("insp-does").innerHTML = `<label class="lbl">What it does</label><select aria-label="What it does" onchange="call('set_function',${q("this.value,null,null")}).then(refreshBindings)">${fnOptions(sel.kind, cur)}</select>`;
+        if (sel.kind === "axis") {
+          $("insp-halves").innerHTML = `<label class="lbl">Pushed to an end, as a button</label>` + [["Pos", "End +"], ["Neg", "End −"]].map(([h, t]) => { const x = rowFor(sel, h); return `<div class="dir"><span>${t}</span><select aria-label="${t}" onchange="call('set_function',${q(`this.value,null,'${h}'`)}).then(refreshBindings)">${fnOptions("button", x && x.functions[0] || "")}</select></div>`; }).join("");
+          if (cur) $("insp-flip").innerHTML = `<label style="font-size:14px"><input type="checkbox" ${r && r.inverted ? "checked" : ""} onchange="call('set_inverted','${esc(sel.role)}','axis',${sel.number},this.checked).then(refreshBindings)"> Flip the direction in the game</label>`;
+        }
+      }
+      if (r0 && sel.kind !== "hat") $("insp-sees").innerHTML = `<span class="hint">The game sees it as ${esc(seenAs(r0))}.</span>`;
     } else {
-      const r = rowFor(sel); const cur = r && r.functions[0] || "";
-      $("insp-does").innerHTML = `<label class="lbl">Does in the game</label><select onchange="call('set_function','${esc(sel.role)}','${sel.kind}',${sel.number},this.value,null,null).then(refreshBindings)">${fnOptions(sel.kind, cur)}</select>`;
-      if (sel.kind === "axis") {
-        const p = rowFor(sel, "Pos"), n = rowFor(sel, "Neg");
-        $("insp-halves").innerHTML = `<label class="lbl">Pushed to an end, as a button</label>
-          <div style="display:grid;grid-template-columns:60px 1fr;gap:8px;align-items:center"><span class="mono lc">push +</span><select onchange="call('set_function','${esc(sel.role)}','axis',${sel.number},this.value,null,'Pos').then(refreshBindings)">${fnOptions("button", p && p.functions[0] || "")}</select>
-          <span class="mono lc">push −</span><select onchange="call('set_function','${esc(sel.role)}','axis',${sel.number},this.value,null,'Neg').then(refreshBindings)">${fnOptions("button", n && n.functions[0] || "")}</select></div>`;
-        $("insp-flip").innerHTML = cur ? `<label style="font-size:14px"><input type="checkbox" ${r && r.inverted ? "checked" : ""} onchange="call('set_inverted','${esc(sel.role)}','axis',${sel.number},this.checked).then(refreshBindings)"> Flip the direction in the game</label>` : "";
-      } else { $("insp-halves").innerHTML = ""; $("insp-flip").innerHTML = ""; }
+      const sc = info.game === "star-citizen" && A.ov && A.ov.names.source === "star-citizen";
+      $("insp-does").innerHTML = `<label class="lbl">What it does in ${info.game === "vjoy-only" && info.game_label === "Another game" ? "the game" : esc(info.game_label || "the game")}</label>`
+        + (sel.kind === "hat" ? DIRS.map(d => `<div class="dir"><span>${d}</span>${nameBox(sel, d)}</div>`).join("") : nameBox(sel))
+        + `<p class="hint" id="insp-from">${sc ? "Read from Star Citizen. Type to use your own words, or clear the box to go back." : "A name for you to read, here and on the overlay."}</p>`;
+      $("insp-does").querySelectorAll("input").forEach(i => { i.onchange = () => rename(sel.role, sel.kind, sel.number, i.dataset.d, i.value); i.onkeydown = e => { if (e.key === "Enter") i.blur(); }; });
+      $("insp-sees").innerHTML = r0 ? `<label class="lbl">To bind it</label><span class="hint">Pick the action in the game's controls and press this. The game calls it <b>${esc(seenAs(r0))}</b>.</span>` : `<span class="hint">Nothing reaches the game from this one yet. <button class="link" style="margin:0" onclick="$('vj-fill').click()">Send it</button></span>`;
     }
-    const r0 = rowFor(sel);
-    $("insp-adv").innerHTML = r0 ? `<label class="lbl">Virtual input the game sees</label>${targetPicker(r0) || `<span class="mono lc">${esc(r0.sees || r0.key || "")}</span>`}<div class="mono lc" style="margin-top:6px">${esc(r0.sees || r0.key || "")}</div>` : `<span class="mono lc">not routed to a virtual controller — Details › Route everything 1:1</span>`;
-    $("insp-move").onclick = () => { const label = (r0 && r0.function_labels && r0.function_labels[0]) || name; startMove(sel.role, sel.kind, sel.number, label); nav("layout"); };
+    $("insp-adv").innerHTML = r0 ? targetPicker(r0) || `<span class="hint">${esc(seenAs(r0))}</span>` : `<span class="hint">Nothing reaches the game from this one yet.</span>`;
+    $("insp-adv").parentElement.classList.toggle("hidden", !r0 || !targetPicker(r0)); $("insp-move").parentElement.classList.toggle("hidden", !r0);
+    $("insp-move").onclick = () => { const f = r0 && r0.function_labels && r0.function_labels[0]; startMove(sel.role, sel.kind, sel.number, f || gameName(sel.role, sel.kind, sel.number, null).text || name); };
   }
   const st = s.sticks[sel.role];
-  if (sel.kind === "axis") { const row = $("insp-meter").firstElementChild; const endless = ((st && st.endless) || []).includes(sel.number); if (endless && st && st.deltas && st.deltas[String(sel.number)] !== undefined) setAxis(row, Math.max(-1, Math.min(1, st.deltas[String(sel.number)] * 40))); else setAxis(row, st ? st.axes[String(sel.number)] : undefined); }
-  else if (sel.kind === "hat") setHat($("insp-meter").querySelector(".hat"), st ? st.hats["1"] : null);
-  else { const lamp = $("insp-lamp"); if (lamp) lamp.classList.toggle("on", !!(st && st.buttons[String(sel.number)])); }
+  if (sel.kind === "axis") setAxis($("insp-meter").firstElementChild, axisNow(st, sel.number));
+  else if (sel.kind === "hat") setHat($("insp-meter").querySelector(".hat"), st ? (st.hats || {})[String(sel.number)] : null);
+  else { const lamp = $("insp-lamp"); if (lamp) lamp.classList.toggle("on", !!(st && (st.buttons || {})[String(sel.number)])); }
+}
+function fillNames() {                                         // names changed somewhere: put them in every box nobody is typing in
+  document.querySelectorAll("#edit input[data-k], #insp-does input[data-d]").forEach(i => {
+    if (i === document.activeElement) return;
+    const t = (i.dataset.k ? ((A.ov.all.controls || {})[i.dataset.k] || {}) : A.sel ? gameName(A.sel.role, A.sel.kind, A.sel.number, i.dataset.d) : {}).text || ""; if (i.value !== t) i.value = t;
+  });
 }
 
-/* ============================ layout view ============================ */
+/* ============================ the list ============================ */
 async function refreshBindings() {
   const a = api(); if (!a) return;
   try { A.bind = await a.bindings(); } catch (e) { A.bind = { error: String(e) }; }
-  if (A.view === "layout") renderEditor();
+  if (A.view === "controllers") { if (A.how === "list") renderEditor(); refreshOverlay(); }
   inspSig = ""; renderInspector(); renderHome();
 }
 function fnOptions(kind, current) {
@@ -1201,61 +1224,62 @@ function targetPicker(r) {
   if (r.direction || r.half) return "";
   const b = A.bind; const max = r.kind === "axis" ? 8 : r.kind === "hat" ? ((b.povs || {})[String(r.device)] || 1) : (b.limits || {}).button || 32;
   const taken = (b.taken || {})[`${r.device}.${r.kind}`] || {};
-  const keyOf = n => r.kind === "axis" ? ELITE_AXES[n - 1] : r.kind === "hat" ? `Joy_POV${n}` : `Joy_${n}`;
+  const keyOf = n => ownsNames() ? cap1(seenAs({ ...r, target: n }).split(", ")[1]) : r.kind === "axis" ? ELITE_AXES[n - 1] : r.kind === "hat" ? `Joy_POV${n}` : `Joy_${n}`;
   const opts = [];
   for (let n = 1; n <= max; n++) { const who = taken[String(n)]; opts.push(`<option value="${n}" ${n === r.target ? "selected" : ""}>${keyOf(n)}${who && n !== r.target ? ` — swap with ${esc(who)}` : ""}</option>`); }
   return `<select onchange="call('set_target','${esc(r.role)}','${r.kind}',${r.number},this.value).then(refreshBindings)">${opts.join("")}</select>`;
 }
 function friendlyControl(r) {
-  const label = r.label || (r.kind === "axis" ? AXIS_DEFAULT[r.number] : "");
-  const kind = r.kind === "axis" ? "" : r.kind === "hat" ? "Hat " : "Button ";
-  const base = label ? (r.kind === "axis" ? label : `${kind}${r.number} · ${label}`) : `${kind || "Axis "}${r.number}`;
-  return base + (r.direction ? ` · ${r.direction.toLowerCase()}` : "") + (r.half ? (r.half === "Pos" ? " · push +" : " · push −") : "");
-}
-let tabsSig = "";
-function renderTabs() {
-  const roles = (A.S && A.S.roles) || []; const words = (A.S && A.S.caps) || {};
-  const sig = JSON.stringify([roles, A.layFilter, roles.map(r => (words[r] || {}).word)]);
-  if (sig === tabsSig) return; tabsSig = sig;
-  $("lay-tabs").innerHTML = [`<button class="tab ${A.layFilter === "ALL" ? "on" : ""}" data-f="ALL">All devices</button>`]
-    .concat(roles.map(r => `<button class="tab ${A.layFilter === r ? "on" : ""}" data-f="${esc(r)}">${esc((words[r] || {}).word || r)}</button>`)).join("");
-  document.querySelectorAll("#lay-tabs .tab").forEach(t => t.onclick = () => { A.layFilter = t.dataset.f; renderEditor(); });
+  const base = controlName(r.role, r.kind, r.number), number = r.kind === "button" && !new RegExp(`\\b${r.number}\\b`).test(base) ? ` (${r.number})` : "";
+  return base + number + (r.direction ? `, ${r.direction.toLowerCase()}` : "") + (r.half ? (r.half === "Pos" ? ", at end +" : ", at end −") : "");
 }
 $("lay-search").oninput = e => { A.laySearch = e.target.value; renderEditor(); };
+const listHint = () => { const b = A.bind; if (!b || !b.rows) return ""; return ownsNames() ? "Names show here, in 3D and on the overlay. They save as you type." : `${b.rows.filter(r => r.functions && r.functions.length).length} of ${b.rows.length} controls do something. Changes save right away.`; };
+let liveCells = [];
 function renderEditor() {
-  renderTabs();
-  const b = A.bind;
-  if (!b || b.error) { $("edit").innerHTML = `<tr><td style="color:var(--body)">${esc(b ? b.error : "…")}</td></tr>`; return; }
-  const words = (A.S && A.S.caps) || {};
-  const q = A.laySearch.trim().toLowerCase();
-  const rows = b.rows.filter(r => A.layFilter === "ALL" || r.role === A.layFilter)
-    .filter(r => !q || (friendlyControl(r) + " " + (r.function_labels || []).join(" ") + " " + (r.sees || "")).toLowerCase().includes(q))
-    .sort((x, y) => (x.role === y.role ? 0 : x.role === "RIGHT" ? -1 : x.role < y.role ? -1 : 1) || KIND_ORDER[x.kind] - KIND_ORDER[y.kind] || x.number - y.number || HALF_ORDER[x.half || ""] - HALF_ORDER[y.half || ""] || (x.direction || "").localeCompare(y.direction || ""));
-  const html = [`<tr><th>Control</th><th>Does</th><th></th></tr>`];
+  const b = A.bind; liveCells = [];
+  if (!b || b.error) { $("edit").innerHTML = `<tr><td style="color:var(--body)">${esc(b ? b.error : "Loading…")}</td></tr>`; return; }
+  const own = ownsNames(), q = A.laySearch.trim().toLowerCase();
+  const all = own ? b.rows.filter(r => !r.half).flatMap(r => r.kind === "hat" && !r.direction ? DIRS.map(direction => ({ ...r, direction })) : [r]) : b.rows;
+  const does = r => own ? gameName(r.role, r.kind, r.number, r.direction).text : (r.function_labels || []).join(" ");
+  const rows = all.filter(r => A.who === "all" || r.role === A.who)
+    .filter(r => !q || `${friendlyControl(r)} ${does(r)} ${seenAs(r, r.direction)}`.toLowerCase().includes(q))
+    .sort((x, y) => (x.role === y.role ? 0 : x.role === "RIGHT" ? 1 : y.role === "RIGHT" ? -1 : x.role < y.role ? -1 : 1) || KIND_ORDER[x.kind] - KIND_ORDER[y.kind] || x.number - y.number || HALF_ORDER[x.half || ""] - HALF_ORDER[y.half || ""] || DIRS.indexOf(x.direction) - DIRS.indexOf(y.direction));
+  const html = [`<tr><th></th><th>Control</th><th>What it does</th>${own ? "" : "<th></th>"}</tr>`];
   let side = null;
   for (const r of rows) {
-    if (r.role !== side) { side = r.role; html.push(`<tr class="grp"><td colspan="3">${esc((words[side] || {}).word || side)} <span class="mono">${esc((words[side] || {}).name || "")}</span></td></tr>`); }
-    const cur = r.functions[0] || "";
-    const dir = r.direction ? `'${r.direction}'` : "null", half = r.half ? `'${r.half}'` : "null";
+    if (r.role !== side) { side = r.role; html.push(`<tr class="grp"><td colspan="4">${esc(cap1(wordOf(side)))} <small>${esc(((A.S.caps || {})[side] || {}).name || "")}</small></td></tr>`); }
+    const cur = r.functions[0] || "", dir = r.direction ? `'${r.direction}'` : "null", half = r.half ? `'${r.half}'` : "null", what = friendlyControl(r);
     const extra = r.functions.length > 1 ? ` <span class="mono lc" title="${esc(r.functions.slice(1).join(", "))}">+${r.functions.length - 1}</span>` : "";
     html.push(`<tr class="${r.half ? "half" : ""}" data-role="${esc(r.role)}" data-kind="${r.kind}" data-n="${r.number}">
-      <td class="ctl2">${r.half ? "↳ " : ""}${esc(friendlyControl(r))}<span class="sees">${esc(r.sees || r.key || "")}</span></td>
-      <td>${b.has_binds === false ? `<span class="mono lc">bind ${esc(r.sees || r.key)} in the game</span>`
-            : `<select onclick="event.stopPropagation()" onchange="call('set_function','${esc(r.role)}','${r.kind}',${r.number},this.value,${dir},${half}).then(refreshBindings)">${fnOptions(r.half ? "button" : r.kind, cur)}</select>`}${extra}</td>
-      <td>${r.kind === "axis" && cur && !r.half ? `<label title="Flip the direction in the game" style="font-size:13px;color:var(--body)" onclick="event.stopPropagation()"><input type="checkbox" ${r.inverted ? "checked" : ""} onchange="call('set_inverted','${esc(r.role)}','${r.kind}',${r.number},this.checked).then(refreshBindings)"> flip</label>` : ""}</td></tr>`);
+      <td class="live">${r.half ? "" : r.kind === "axis" ? `<span class="meter"><i></i></span>` : `<span class="lamp" data-way="${r.direction || ""}"></span>`}</td>
+      <td class="ctl2">${esc(what)}<span class="sees">${esc(seenAs(r, r.direction))}</span></td>
+      <td>${own ? `<input type="text" maxlength="60" data-k="${esc(nameKey(r.role, r.kind, r.number, r.direction))}" value="${esc(does(r))}" placeholder="Nothing yet" aria-label="What ${esc(what)} does">`
+        : `<select aria-label="What ${esc(what)} does" onclick="event.stopPropagation()" onchange="call('set_function','${esc(r.role)}','${r.kind}',${r.number},this.value,${dir},${half}).then(refreshBindings)">${fnOptions(r.half ? "button" : r.kind, cur)}</select>`}${extra}</td>
+      ${own ? "" : `<td>${r.kind === "axis" && cur && !r.half ? `<label title="Flip the direction in the game" style="font-size:13px;color:var(--body);white-space:nowrap" onclick="event.stopPropagation()"><input type="checkbox" ${r.inverted ? "checked" : ""} onchange="call('set_inverted','${esc(r.role)}','${r.kind}',${r.number},this.checked).then(refreshBindings)"> Flip</label>` : ""}</td>`}</tr>`);
   }
-  $("edit").innerHTML = html.join("");
-  document.querySelectorAll("#edit tr:not(.grp)").forEach(tr => tr.onclick = () => select({ role: tr.dataset.role, kind: tr.dataset.kind, number: +tr.dataset.n }));
-  markRow();
-  const bound = b.rows.filter(r => r.functions && r.functions.length).length;
-  $("edit-meta").textContent = b.has_binds === false ? `${b.rows.length} controls — this game has no settings file; bind inside it` : `${bound} of ${b.rows.length} controls do something · changes save instantly`;
+  $("edit").innerHTML = html.join("") + (rows.length ? "" : `<tr><td colspan="4" class="hint" style="padding:24px 12px">${q ? "Nothing matches that." : "No controls yet."}</td></tr>`);
+  document.querySelectorAll("#edit tr[data-role]").forEach(tr => {
+    tr.onclick = () => select({ role: tr.dataset.role, kind: tr.dataset.kind, number: +tr.dataset.n });
+    const el = tr.querySelector("td.live").firstElementChild; if (el) liveCells.push([el, tr.dataset.role, tr.dataset.kind, +tr.dataset.n, el.dataset.way]);
+    const box = tr.querySelector("input[data-k]"); if (box) { const r = tr.dataset; box.onchange = () => rename(r.role, r.kind, +r.n, box.dataset.k.split(".")[3], box.value); box.onkeydown = e => { if (e.key === "Enter") box.blur(); }; }
+  });
+  markRow(); lightList(); ctlBar();
 }
-function markRow() { document.querySelectorAll("#edit tr:not(.grp)").forEach(tr => tr.classList.toggle("sel", !!A.sel && A.sel.role === tr.dataset.role && A.sel.kind === tr.dataset.kind && A.sel.number === +tr.dataset.n)); }
+const WAY = { Up: [7, 0, 1], Right: [1, 2, 3], Down: [3, 4, 5], Left: [5, 6, 7] };
+function lightList() {
+  for (const [el, role, kind, n, way] of liveCells) {
+    const st = (A.S.sticks || {})[role] || {};
+    if (kind === "axis") { const v = Math.max(-1, Math.min(1, axisNow(st, n) || 0)) * 50, w = `${Math.abs(v).toFixed(0)}%`; if (el._w !== w + (v < 0)) { el._w = w + (v < 0); el.firstElementChild.style.left = v < 0 ? `${50 + v}%` : "50%"; el.firstElementChild.style.width = w; } }
+    else el.classList.toggle("on", kind === "hat" ? (WAY[way] || []).includes((st.hats || {})[String(n)]) : !!(st.buttons || {})[String(n)]);
+  }
+}
+function markRow() { document.querySelectorAll("#edit tr[data-role]").forEach(tr => tr.classList.toggle("sel", !!A.sel && A.sel.role === tr.dataset.role && A.sel.kind === tr.dataset.kind && A.sel.number === +tr.dataset.n)); }
 let moving = null, capTimer = null;
 async function startMove(role, kind, number, what) {
   moving = { role, kind, number, what };
   $("movebar").classList.remove("hidden");
-  $("movebar").innerHTML = `<span>Press the ${kind} you want <b>${esc(what)}</b> on — on any device.</span><span style="flex:1"></span><button class="btn small" onclick="cancelMove()">Cancel</button>`;
+  $("movebar").innerHTML = `<span>Press the ${kind} you want <b>${esc(what)}</b> on, on any controller.</span><span style="flex:1"></span><button class="btn small" onclick="cancelMove()">Cancel</button>`;
   await call("capture_start"); capTimer = setInterval(pollMove, 60);
 }
 async function pollMove() {
@@ -1272,71 +1296,66 @@ async function pollMove() {
 }
 function cancelMove() { if (capTimer) clearInterval(capTimer); capTimer = null; moving = null; call("capture_stop"); $("movebar").classList.add("hidden"); }
 
-/* profiles bar */
-let profSig = "", profMode = null;
-function renderProfiles(s) {
-  const list = s.profiles || [], info = s.profile_info;
-  const sig = JSON.stringify([list.map(p => p.name), info && info.name]);
-  if (sig !== profSig) {
-    profSig = sig;
-    const opts = list.map(p => `<option value="${esc(p.name)}" ${info && p.name === info.name ? "selected" : ""}>${esc(p.name)} — ${esc(p.game_label)}</option>`).join("") || "<option>(none)</option>";
-    $("prof-select").innerHTML = opts; $("home-prof").innerHTML = opts;
-  }
-  if (!$("prof-game").options.length && (s.games || []).length) $("prof-game").innerHTML = s.games.map(g => `<option value="${g.id}">${esc(g.label)}</option>`).join("");
+/* ============================ layouts ============================ */
+let laySig = "", games = null;
+function renderLayouts(s) {
+  const list = s.profiles || [], info = s.profile_info, sig = JSON.stringify([list.map(p => [p.name, p.game_label]), info && info.name]);
+  if (sig === laySig) return; laySig = sig;
+  $("lay-now").textContent = info ? info.name : "None yet"; $("lay-game").textContent = !info ? "Pick a game to start" : info.game_label === info.name ? "" : info.game_label;
+  $("lay-list").innerHTML = list.map(p => { const on = !!info && p.name === info.name; return `<button class="layrow ${on ? "on" : ""}" aria-pressed="${on}" data-n="${esc(p.name)}"><span class="tick ${on ? "ok" : ""}">${on ? "✓" : ""}</span><b>${esc(p.name)}</b><small>${esc(p.game_label)}</small></button>`; }).join("") || `<p class="hint" style="padding:0 14px 8px">None yet.</p>`;
+  $("lay-list").querySelectorAll("button").forEach(b => b.onclick = () => useLayout(b.dataset.n));
+  $("lay-this").classList.toggle("hidden", !info); if (!info) return;
+  $("lay-this-h").textContent = `About "${info.name}"`; $("this-name").value = info.name; $("this-game").value = info.game_label === "Another game" ? "" : info.game_label;
+  $("this-game").disabled = info.has_binds; $("this-game").placeholder = "Pick one, or type any name";
+  $("this-game-t").textContent = info.has_binds ? "It writes this game's own file, so that stays." : ""; $("lay-delete").textContent = "Delete";
 }
-$("prof-select").onchange = e => call("profile_select", e.target.value).then(() => { refreshBindings(); gameSig = ""; });
-$("home-prof").onchange = e => call("profile_select", e.target.value).then(() => { refreshBindings(); gameSig = ""; });
-$("prof-menu").onclick = () => $("prof-bar").classList.toggle("hidden");
-document.querySelectorAll("#prof-bar [data-p]").forEach(b => b.onclick = async () => {
-  const m = b.dataset.p; const info = A.S && A.S.profile_info;
-  if (m === "export") { const r = await call("profile_export"); if (r && r.note) note("ok", esc(r.note)); return; }
-  if (m === "import") { const r = await call("package_pick"); if (r && r.ok) { const s = await call("package_import", r.path, (r.manifest || {}).name || "Imported", true); if (s && !s.error) { note("ok", "Imported."); refreshBindings(); } } return; }
-  if (m === "delete") {
-    if (!info) return;
-    if (Date.now() > (A.armDelete || 0)) { A.armDelete = Date.now() + 4000; b.textContent = "Really delete?"; setTimeout(() => { b.textContent = "Delete"; }, 4000); note("warn", `Press "Really delete?" to move "${esc(info.name)}" to the archive. Nothing is destroyed.`); return; }
-    A.armDelete = 0; b.textContent = "Delete";
-    const s = await call("profile_delete"); if (s && s.note) note("ok", esc(s.note)); refreshBindings(); return;
-  }
-  profMode = m;
-  $("prof-name").classList.remove("hidden"); $("prof-ok").classList.remove("hidden"); $("prof-game").classList.toggle("hidden", m !== "new");
-  $("prof-name").value = m === "rename" ? (info ? info.name : "") : m === "clone" ? (info ? info.name + " copy" : "") : "";
-  $("prof-hint").textContent = { new: "A new layout for a game, starting from this one's device wiring.", clone: "A copy, under a new name.", rename: "Renames the folder, the file and the in-game preset." }[m];
-  $("prof-name").focus();
-});
-$("prof-ok").onclick = async () => {
-  const name = $("prof-name").value.trim(); if (!name) return;
-  let s = null;
-  if (profMode === "new") s = await call("profile_new", name, $("prof-game").value, true); else if (profMode === "clone") s = await call("profile_clone", name); else if (profMode === "rename") s = await call("profile_rename", name);
-  if (s && !s.error) { $("prof-name").classList.add("hidden"); $("prof-ok").classList.add("hidden"); $("prof-game").classList.add("hidden"); $("prof-hint").textContent = ""; refreshBindings(); }
+async function useLayout(name) { const r = await call("profile_select", name); gameSig = ""; await refreshBindings(); refreshOverlay(); return r; }
+async function loadGames() {
+  if (games) return games;
+  const g = await call("games"); if (!g || g.error) return { known: [], here: [], popular: [] };
+  games = g; $("game-list").innerHTML = [...g.known.map(k => k.label), ...g.here, ...g.popular].map(n => `<option value="${esc(n)}">`).join(""); return games;
+}
+function openLayouts() { loadGames(); laySig = ""; if (A.S) renderLayouts(A.S); newLayout(false); $("layouts").showModal(); }
+function newLayout(on) { $("lay-form").classList.toggle("hidden", !on); $("lay-this").classList.toggle("hidden", on || !(A.S && A.S.profile_info)); if (on) { $("new-game").value = ""; $("new-name").value = ""; $("new-name")._typed = false; $("new-game").focus(); } }
+const freeName = want => { const have = ((A.S && A.S.profiles) || []).map(p => p.name.toLowerCase()); let n = want, i = 2; while (have.includes(n.toLowerCase())) n = `${want} ${i++}`; return n; };
+$("lay-open").onclick = openLayouts; $("lay-close").onclick = () => $("layouts").close();
+$("lay-new").onclick = () => newLayout(true); $("new-no").onclick = () => newLayout(false);
+$("new-game").oninput = () => { if (!$("new-name")._typed) $("new-name").value = $("new-game").value.trim() ? freeName($("new-game").value.trim()) : ""; };
+$("new-name").oninput = () => { $("new-name")._typed = !!$("new-name").value; };
+$("lay-form").onsubmit = async e => {
+  e.preventDefault(); const game = $("new-game").value.trim(); if (!game) { $("new-game").focus(); return; }
+  const r = await call("profile_new", $("new-name").value.trim() || freeName(game), game, true); if (!r || r.error) return;
+  newLayout(false); laySig = ""; gameSig = ""; renderLayouts(A.S); await refreshBindings(); refreshOverlay();
 };
-$("prof-name").onkeydown = e => { if (e.key === "Enter") $("prof-ok").click(); };
+$("this-name").onchange = async e => { const n = e.target.value.trim(); if (n) await call("profile_rename", n); laySig = ""; renderLayouts(A.S); };
+$("this-game").onchange = async e => { await call("profile_set_game", e.target.value.trim() || "vjoy-only"); laySig = ""; gameSig = ""; inspSig = ""; renderLayouts(A.S); refreshOverlay(); refreshBindings(); };
+$("lay-copy").onclick = async () => { const i = A.S && A.S.profile_info; if (i) { const r = await call("profile_clone", freeName(i.name + " copy")); if (r && !r.error) refreshBindings(); } };
+$("lay-share").onclick = async () => { const r = await call("profile_export"); if (r && r.note) note("ok", esc(r.note)); };
+$("lay-import").onclick = async () => { const r = await call("package_pick"); if (r && r.ok) { const s = await call("package_import", r.path, freeName((r.manifest || {}).name || "Shared layout"), true); if (s && !s.error) { note("ok", "Added, and in use now."); refreshBindings(); } } };
+$("lay-delete").onclick = async () => {
+  const b = $("lay-delete"), i = A.S && A.S.profile_info; if (!i) return;
+  if (Date.now() > (A.armDelete || 0)) { A.armDelete = Date.now() + 4000; b.textContent = "Really delete it?"; setTimeout(() => { b.textContent = "Delete"; }, 4000); return; }
+  A.armDelete = 0; const s = await call("profile_delete"); if (s && !s.error) { note("ok", `"${esc(i.name)}" is in the archive folder, in case you want it back.`); refreshBindings(); }
+};
 
-/* ============================ game view ============================ */
+/* ============================ settings ============================ */
 let gameSig = "";
-function renderGame() {
+function renderSettings() {
   const s = A.S; if (!s) return;
-  const pi = s.profile_info; const ds = (pi && pi.deploy_status) || {};
-  const [lines, acts] = gameLines(s);
-  const sig = JSON.stringify([pi, lines, acts.map(a => a.id), A.hh]);
+  const pi = s.profile_info, ds = (pi && pi.deploy_status) || {}, sig = JSON.stringify([pi, s.version]);
   if (sig === gameSig) return; gameSig = sig;
-  $("g-title").textContent = pi ? pi.game_label : "Game";
-  if (!pi) { $("g-lead").textContent = "No layout yet."; return; }
-  $("g-lead").innerHTML = pi.has_binds
-    ? `We write <b>${esc(pi.game_label)}</b>'s settings file for you. Pick the preset <b>${esc(pi.preset)}</b> in the game's controls.`
-    : `<b>${esc(pi.game_label)}</b> has no settings file we can write. It sees the virtual controllers — bind inside the game. Gamepad-only games (Battlefield, most shooters) won't see a joystick at all: switch an Xbox-licensed stick to Xbox mode for those.`;
-  $("g-status").innerHTML = lines.map(([state, text]) => `<div class="row"><span class="tick ${state}">${state === "ok" ? "✓" : state === "bad" ? "!" : ""}</span><span>${text}</span></div>`).join("") || `<div class="row"><span class="tick ok">✓</span><span>Nothing needs attention.</span></div>`;
-  $("g-actions").innerHTML = acts.map(a => `<button class="btn small ${a.primary ? "primary" : ""}" data-act="${a.id}">${esc(a.label)}</button>`).join("")
-    + (pi.has_binds ? `<button class="btn small" data-act="_pull" ${ds.code === "stale" ? "" : "disabled"}>Pull from game</button><button class="btn small" data-act="_save">Save to game</button>` : "");
-  $("g-actions").querySelectorAll("[data-act]").forEach(b => b.onclick = () => {
-    if (b.dataset.act === "_pull") return call("profile_pull").then(r => { if (r && r.note) note(r.note.includes("WARNING") ? "warn" : "ok", esc(r.note)); refreshBindings(); gameSig = ""; renderGame(); });
-    if (b.dataset.act === "_save") return call("profile_deploy").then(() => { refreshBindings(); gameSig = ""; renderGame(); });
-    const a = acts.find(x => x.id === b.dataset.act); if (a) a.run();
-  });
-  const kv = [];
-  kv.push([`This layout's files`, pi.folder || "", `<button class="btn small" onclick="call('open_profile_folder')">Open</button>`]);
-  if (pi.has_binds) kv.push([`Where ${esc(pi.game_label)} keeps its settings`, pi.deploy_to || `not found yet — usually ${pi.deploy_hint || ""}`, `<button class="btn small" onclick="call('pick_deploy_dir')">Change…</button>`]);
-  $("g-kv").innerHTML = kv.map(([k, v, a]) => `<span>${k}</span><span class="path" title="${esc(v)}">${esc(v)}</span>${a}`).join("");
-  $("g-adv").classList.toggle("hidden", !pi.has_binds);
+  $("d-version").textContent = s.version ? `Bind Studio ${s.version}` : "";
+  $("g-title").textContent = pi ? pi.game_label === "Another game" ? "Game" : pi.game_label : "Game";
+  $("g-adv").classList.toggle("hidden", !(pi && pi.has_binds));
+  if (!pi) { $("g-lead").textContent = "No layout yet."; $("g-kv").innerHTML = ""; return; }
+  $("g-lead").innerHTML = pi.has_binds ? `Bind Studio writes this game's own settings file. In the game, pick the preset <b>${esc(pi.preset)}</b>.`
+    : `You bind the virtual controllers inside the game.${pi.game === "star-citizen" ? " Bind Studio reads the names back, and never changes the game's files." : ""} Games that only take a gamepad won't see a joystick at all; a stick with an Xbox mode can use that for those.`;
+  const row = (t, path, btn) => `<div class="opt"><span class="t">${t}<small class="path">${esc(path)}</small></span>${btn}</div>`;
+  $("g-kv").innerHTML = (pi.has_binds ? `<div class="opt"><span class="t">Layout and game<small>${ds.code === "synced" ? "The game has exactly this layout." : ds.code === "stale" ? "The game has a different copy." : "Not saved to the game yet."}</small></span><button class="btn small" id="g-pull" ${ds.code === "stale" ? "" : "disabled"}>Take the game's</button><button class="btn small" id="g-save">Save to game</button></div>` : "")
+    + row("This layout's files", pi.folder || "", `<button class="btn small" onclick="call('open_profile_folder')">Open</button>`)
+    + (pi.has_binds ? row(`Where ${esc(pi.game_label)} keeps its settings`, pi.deploy_to || `Not found yet. Usually ${pi.deploy_hint || ""}`, `<button class="btn small" onclick="call('pick_deploy_dir')">Change…</button>`) : "");
+  if ($("g-pull")) $("g-pull").onclick = () => call("profile_pull").then(r => { if (r && r.note) note(r.note.includes("WARNING") ? "warn" : "ok", esc(r.note)); refreshBindings(); });
+  if ($("g-save")) $("g-save").onclick = () => call("profile_deploy").then(refreshBindings);
 }
 $("f-check").onclick = async () => {
   const a = api(); if (!a) return; const r = await a.game_check(); if (!r || r.error) { note("err", r ? esc(r.error) : "no reply"); return; }
@@ -1351,9 +1370,7 @@ $("f-analyse").onclick = async () => {
   $("f-analysis").innerHTML = `<b>${esc(r.verdict)}</b> · ${r.total} bindings · DeviceIndex ${r.has_device_index_attr ? "present" : "absent"} · ${roles}`
     + (r.suggestion ? ` <button class="link" onclick='call("apply_learned_index", ${JSON.stringify(r.suggestion.learned)}).then(x => { if (x && x.note) note("ok", esc(x.note)); })'>use the game's order</button>` : "");
 };
-$("f-rebase-ok").onclick = async () => { const f = $("f-preset").value; if (!f) return; const s = await call("profile_rebase", f); if (s && s.note) note("ok", esc(s.note)); refreshBindings(); gameSig = ""; renderGame(); };
-
-/* ============================ details view ============================ */
+$("f-rebase-ok").onclick = async () => { const f = $("f-preset").value; if (!f) return; const s = await call("profile_rebase", f); if (s && s.note) note("ok", esc(s.note)); refreshBindings(); gameSig = ""; };
 const vview = {}; let vjoySig = "";
 function ensureVJoy(devices) {
   devices = devices && devices.length ? devices : [];
@@ -1381,19 +1398,23 @@ async function refreshHidHide() {
   const a = api(); if (!a) return;
   A.hh = await a.hidhide_status();
   const h = A.hh; const el = $("hh-text");
-  if (!h || h.error) { el.textContent = h && h.error ? h.error : ""; $("d-hide-meta").textContent = "?"; }
-  else if (!h.installed) { el.innerHTML = "HidHide is not installed. Without it the game sees your real controllers <i>and</i> the virtual ones. Free download: github.com/nefarius/HidHide/releases."; $("d-hide-meta").textContent = "not installed"; }
+  if (!h || h.error) { el.textContent = h && h.error ? h.error : ""; }
+  else if (!h.installed) { el.innerHTML = "HidHide is not installed. Without it the game sees your real controllers <i>and</i> the virtual ones. Free download: github.com/nefarius/HidHide/releases."; }
   else {
     const ok = h.app_listed && h.all_hidden && h.cloak;
     const who = h.inverse
       ? `<b>Inverse mode</b>: only the programs on HidHide's list are blocked${(h.blocked || []).length ? ` (${h.blocked.map(b => esc(b.split("\\").pop())).join(", ")})` : " — <b>the list is empty, so no game is blocked yet</b>"}${h.app_listed ? "" : " · <b>this app is on the block list</b> — press the button below to take it off"}`
       : (h.app_listed ? "This app is allowed to see the devices" : "<b>This app is not on HidHide's allow list</b> — it would lose the devices once hiding is on");
     el.innerHTML = `${who} · ${h.all_hidden ? "your devices are hidden" : `<b>${(h.to_hide || []).length || "some"} device interface(s) not hidden</b>`} · hiding is ${h.cloak ? "on" : "<b>off</b>"}.${h.frozen || h.inverse ? "" : " (Running from source: the allowed program is the Python interpreter.)"}`;
-    $("d-hide-meta").textContent = ok ? "ok" : "needs attention";
+    $("hh-setup").classList.toggle("hidden", !!ok);
   }
-  renderHome(); gameSig = ""; if (A.view === "game") renderGame();
+  renderHome();
 }
-$("hh-setup").onclick = async () => { note("ok", "Windows will ask for permission…"); const r = await call("hidhide_setup"); if (r && r.ok) { note("ok", esc(r.note)); call("reconnect"); } refreshHidHide(); };
+async function hideThem() {
+  note("ok", "Windows will ask for permission…");
+  const r = await call("hidhide_setup"); if (r && r.ok) { note("ok", esc(r.note)); call("reconnect"); } refreshHidHide();
+}
+$("hh-setup").onclick = hideThem;
 $("vj-setup").onclick = async () => { note("ok", "Windows will ask for permission…"); const r = await call("vjoy_setup"); if (r && r.ok) { note("ok", esc(r.note || "Virtual controllers configured.")); call("reconnect"); } };
 $("vj-split").onclick = () => call("split_vjoy").then(r => { if (r && r.note) note("ok", esc(r.note)); refreshBindings(); });
 $("vj-align").onclick = () => call("align_vjoy").then(r => { if (r && r.note) note("ok", esc(r.note)); refreshBindings(); });
@@ -1417,7 +1438,8 @@ function takeOverlay(o) {
   if (!o || o.error) return;
   A.ov = o; $("dot-overlay").className = "dot " + (o.running ? "ok" : "");
   if (A.view === "overlay") renderOverlay();
-  if (A.view === "three") renderThree();
+  if (A.view === "controllers") { fillNames(); if (A.how === "three") renderThree(); ctlBar(); }
+  renderHome();
 }
 function ovCell(c, i) {
   const two = c.arrow === "lr" || c.arrow === "ud";
@@ -1448,13 +1470,12 @@ function renderOverlay() {
   $("ov-lock").textContent = w.locked ? "Unlock to move" : "Lock in place"; $("ov-lock").disabled = !o.running;
   $("ov-spots").querySelectorAll("button").forEach(b => b.disabled = !o.running);
   $("ov-keys-t").textContent = o.running && st.hotkeys && w.hotkeys === false ? "Another program is using Scroll Lock right now, so these do nothing." : "Scroll Lock hides or shows it. Shift + Scroll Lock unlocks it.";
-  const n = o.names || {}; $("ov-source").value = n.chosen || "auto";
-  const sc = n.source === "star-citizen";
-  $("ov-names").innerHTML = (n.problem ? `<div class="warnbox">${esc(n.problem)}</div>` : "")
+  const n = o.names || {}, game = (A.S && A.S.profile_info) || {}, reads = game.game === "star-citizen" || game.has_binds, sc = n.source === "star-citizen";
+  $("ov-names").innerHTML = (reads ? `<div class="opt"><span class="t">Names from ${esc(game.game_label)}<small>${sc ? "Only binds you changed in the game have a name. Click a control above to type the rest." : game.has_binds ? "They follow every change under Controllers." : "Off: only the names you type."}</small></span><button class="switch sm" role="switch" aria-checked="${n.source !== "own"}" id="ov-source" aria-label="Names from the game"></button></div>` : `<div class="opt"><span class="t">Names<small>Type them under Controllers, or click a control above. ${o.settings.unused ? "" : "Turn on Free buttons to see the ones without a name."}</small></span></div>`)
+    + (n.problem ? `<div class="warnbox">${esc(n.problem)}</div>` : "")
     + (sc ? `<div class="opt"><span class="t">Star Citizen's binds file<small style="overflow-wrap:anywhere">${esc(n.file || "not found")}</small></span><button class="btn small" id="ov-file">Choose…</button></div>
-      <div class="opt"><span class="t">Left and right are swapped<small>Turn on if the names are on the wrong stick.</small></span><button class="switch sm" role="switch" aria-checked="${!!st.sc_swap}" id="ov-swap" aria-label="Left and right are swapped"></button></div>
-      <p class="hint">The game only writes down binds you changed. If a button is missing a name, click it above and type one.</p>`
-      : `<p class="hint">${n.source === "elite" ? "Names come from this layout, so they follow every change you make under Layout." : "Turn on Free buttons, then click a control to name it."}</p>`);
+      <div class="opt"><span class="t">Left and right are swapped<small>Turn on if the names are on the wrong stick.</small></span><button class="switch sm" role="switch" aria-checked="${!!st.sc_swap}" id="ov-swap" aria-label="Left and right are swapped"></button></div>` : "");
+  if ($("ov-source")) $("ov-source").onclick = () => overlayDo("overlay_source", n.source === "own" ? "auto" : "own");
   if ($("ov-file")) $("ov-file").onclick = () => overlayDo("overlay_pick_file");
   if ($("ov-swap")) $("ov-swap").onclick = () => overlayDo("overlay_set", { sc_swap: !st.sc_swap });
   lightOverlay();
@@ -1476,7 +1497,6 @@ for (const k of ["show", "arrange", "scale", "opacity", "text", "lit", "lit_text
 document.querySelectorAll("#v-overlay [data-flag]").forEach(b => b.onclick = () => overlayDo("overlay_set", { [b.dataset.flag]: !A.ov.settings[b.dataset.flag] }));
 $("ov-reset").onclick = () => overlayDo("overlay_set", { scale: 1, opacity: 0.85, text: "#ffffff", lit: "#ff5fa8", lit_text: "#ffe45c", arrange: "side" });
 $("ov-lock").onclick = () => overlayDo("overlay_command", A.ov.window.locked ? "unlock" : "lock").then(() => setTimeout(refreshOverlay, 500));
-$("ov-source").onchange = e => overlayDo("overlay_source", e.target.value);
 $("ov-spots").innerHTML = ["top-left", "top-middle", "top-right", "bottom-left", "bottom-middle", "bottom-right"].map(s => `<button data-s="${s}" title="${s.replace("-", " ")}" aria-label="${s.replace("-", " ")}"></button>`).join("");
 $("ov-spots").querySelectorAll("button").forEach(b => b.onclick = () => overlayDo("overlay_command", "spot", b.dataset.s));
 
@@ -1503,60 +1523,65 @@ async function bringOver() {
   if (r && r.ok) note("ok", `${r.layouts} layout${r.layouts === 1 ? "" : "s"} copied. ${r.restarts ? "Bind Studio restarts now." : "Close Bind Studio and open it again."}`);
 }
 
-/* ============================ 3D view ============================ */
+/* ============================ 3D ============================ */
 let threeSig = "";
 const NO_3D = "This PC can't show 3D right now. Updating the graphics driver usually fixes it.";
-function mountThree() {                                        // the 3D page and the photo map share it; false = no graphics here
+function mountThree() {                                        // the 3D picture and the photo map share it; false = no graphics here
   if (A.three) return true;
   try {
     A.three = BindStudio3D.mount($("three-stage"), { onPick: (role, spot) => {
-      const p = A.ov.all.panels.find(x => x.role === role); openNamer(p.lines.flat().filter(c => c.spot === spot));
+      const p = A.ov.all.panels.find(x => x.role === role);
+      selectPart(role, p.lines.flat().filter(c => c.spot === spot && c.ref).flatMap(c => c.key === "look" ? [{ kind: "axis", number: 4 }, { kind: "axis", number: 5 }] : [c.ref]));
     } });
   } catch (e) { return false; }
-  A.threeSet = { who: "all", labels: true, angle: "Best view" };
+  A.threeSet = { labels: true, angle: "Best view" };
   $("three-stage").addEventListener("angle", () => { A.threeSet.angle = ""; threeBar(); });
   return true;
 }
 function renderThree() {
   const o = A.ov; if (!o) return;
-  const mine = o.all.panels.filter(p => p.velocityone), msg = $("three-msg");
-  if (!mine.length) { if (msg) msg.innerHTML = `<div>There is a 3D model for the Turtle Beach VelocityOne Flightstick so far.<br>For any other controller, use a photo of it. <button class="link" onclick="nav('photo')">Open the photo map</button></div>`; return; }
-  if (!mountThree()) { if (msg) msg.textContent = NO_3D; return; }
+  const mine = models(), msg = $("three-msg");
+  if (!mine.length) { showAs("photo"); return; }
+  const can = mountThree(); $("three-tools").classList.toggle("hidden", !can);
+  if (!can) { if (msg) msg.textContent = NO_3D; return; }
   if (msg) msg.remove();
-  A.three.run(A.view === "three");
   const sig = JSON.stringify(mine); if (sig !== threeSig) { threeSig = sig; A.three.panels(mine); threeBar(); }
+  A.three.set({ who: mine.some(p => p.role === A.who) ? A.who : "all" });
 }
 function threeBar() {
-  const mine = A.ov.all.panels.filter(p => p.velocityone), t = A.threeSet, pick = (id, list, cur, key) => {
-    $(id).innerHTML = list.map(([v, label]) => `<button class="tab ${v === cur ? "on" : ""}" aria-pressed="${v === cur}" data-v="${esc(v)}">${esc(label)}</button>`).join("");
-    $(id).querySelectorAll("button").forEach(b => b.onclick = () => { t[key] = b.dataset.v; A.three.set({ [key]: t[key] }); threeBar(); });
-  };
-  pick("three-who", mine.length > 1 ? [["all", "Both"], ...mine.map(p => [p.role, p.title])] : [], t.who, "who");
-  pick("three-angle", A.three.angles.map(n => [n, n]), t.angle, "angle");
+  const now = A.threeSet.angle;
+  $("three-angle").innerHTML = (now ? "" : `<option value="">Your own angle</option>`) + A.three.angles.map(n => `<option ${n === now ? "selected" : ""}>${esc(n)}</option>`).join("");
 }
+$("three-angle").onchange = e => { if (!A.three || !e.target.value) return; A.threeSet.angle = e.target.value; A.three.set({ angle: e.target.value }); threeBar(); };
 $("three-labels").onclick = () => { if (!A.three) return; const on = A.threeSet.labels = !A.threeSet.labels; A.three.set({ labels: on }); $("three-labels").classList.toggle("on", on); $("three-labels").setAttribute("aria-pressed", String(on)); };
 $("three-save").onclick = async () => { if (!A.three) return; const r = await call("save_picture", await A.three.still()); if (r && r.path) note("ok", `Saved to ${esc(r.path)}`); };
 
 /* ============================ render (every state poll) ============================ */
 function render() {
   const s = A.S; if (!s) return;
-  $("engine").classList.toggle("on", !!s.enabled); $("engine").setAttribute("aria-checked", String(!!s.enabled));
-  $("engine").querySelector("span").textContent = s.enabled ? `engine on · ${s.fps || 0} fps` : "engine off";
+  $("engine").setAttribute("aria-checked", String(!!s.enabled)); $("engine-t").textContent = s.enabled ? `On, ${s.fps || 0} updates a second` : "Off";
   if (A.mode === null) { if (setupComplete()) showMode("app"); else { showMode("setup"); go(1); } }
   if (A.mode === "setup") { if (A.step === 3) renderS3(); return; }
-  renderProfiles(s);
-  if (A.view === "home") renderHome();
-  if (A.view === "devices") renderDevices();
-  if (A.view === "game") renderGame();
-  if (A.sel) renderInspector();
+  renderLayouts(s); renderHome();
+  if (A.view === "controllers") {
+    ctlBar(); renderDevices(); pickPressed(s); if (A.sel) renderInspector();
+    if (A.how === "three" && A.three) A.three.live(s.sticks);
+    if (A.how === "photo") Photo.tick();
+    if (A.how === "list") lightList();
+  } else downNow = null;
   if (A.view === "overlay") { if (A.ovEngine !== s.enabled) { A.ovEngine = s.enabled; renderOverlay(); } lightOverlay(); }
-  if (A.view === "three" && A.three) A.three.live(s.sticks);
-  if (A.view === "photo") Photo.tick();
+  if (A.view === "settings") { renderSettings(); renderVirtual(s); renderRaw(s); }
+}
+function renderRaw(s) {
+  if (!$("d-raw").open) return;
+  const roles = s.roles || [], box = $("raws"); if (box.children.length !== roles.length) box.innerHTML = roles.map(() => `<div style="margin-top:12px"><b></b><div class="raw"></div></div>`).join("");
+  roles.forEach((r, i) => { const el = box.children[i], hex = (s.sticks[r] || {}).raw || ""; el.firstElementChild.textContent = cap1(wordOf(r)); if (el._hex !== hex || !el._hex) { el._hex = hex; el.lastElementChild.innerHTML = rawCells(hex, "page-" + r) || `<span class="hint">Nothing received yet.</span>`; } });
+}
+function renderVirtual(s) {
   const multi = (s.vjoy_devices || []).length > 1;
-  $("vj-split").classList.toggle("hidden", multi); $("vj-align").classList.toggle("hidden", !multi); $("vj-swap").classList.toggle("hidden", !multi);
-  $("d-vjoy-meta").textContent = s.vjoy_error ? "driver not loaded" : `${(s.vjoy_devices || []).length} device${(s.vjoy_devices || []).length === 1 ? "" : "s"}`;
-  $("dot-home").className = "dot " + (["dot-devices", "dot-game", "dot-layout"].some(id => $(id).classList.contains("bad")) ? "bad" : "");
-  if (A.view !== "details") return;
+  $("vj-split").classList.toggle("hidden", multi); $("vj-align").classList.toggle("hidden", !multi); $("vj-swap").classList.toggle("hidden", !multi || !(s.profile_info && s.profile_info.has_binds));
+  const count = (s.vjoy_devices || []).length; $("d-vjoy-meta").textContent = s.vjoy_error ? "The driver isn't loaded." : `${count} virtual controller${count === 1 ? "" : "s"}, made by the vJoy driver.`;
+  if (!$("d-live").open) return;
   ensureVJoy(s.vjoy_devices);
   const outs = s.vjoys || {};
   for (const d of s.vjoy_devices || []) {

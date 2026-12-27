@@ -264,7 +264,7 @@ def build(controls: Dict[str, List[dict]], devices: List[dict], settings: dict,
     ``names``: what the game calls each virtual input (starcitizen.read).
     ``own``: names the user typed, by ``label_id``; they always win."""
     own = own or {}
-    panels = []
+    panels, by_control = [], {}
     for dev in devices:
         mine = []
         for c in controls.get(dev["role"], []):
@@ -278,13 +278,15 @@ def build(controls: Dict[str, List[dict]], devices: List[dict], settings: dict,
             if not settings.get("minor", True):
                 c["minor"] = []
             mine.append(c)
+            by_control[label_id(c["role"], c["kind"], c["number"], c["direction"])] = {
+                "text": " / ".join(c["main"]), "minor": " / ".join(c["minor"]), "own": typed is not None}
         unused = bool(settings.get("unused"))
         lines = (velocityone_lines(mine, dev.get("places") or {}) if dev.get("velocityone") else plain_lines(mine, unused))
         if not unused:
             lines = [[c for c in line if c["text"] or c["minor"]] for line in lines]
         panels.append({"role": dev["role"], "title": dev["title"], "vjoy": dev["vjoy"], "velocityone": bool(dev.get("velocityone")),
                        "lines": [line for line in lines if line]})
-    return {"version": 1, "panels": panels}
+    return {"version": 1, "panels": panels, "controls": by_control}
 
 
 def read_names(folder: str) -> dict:
@@ -337,6 +339,7 @@ class Overlay:
     def refresh(self) -> dict:
         """Work out the layout again and hand it to the window if it changed."""
         layout = self._build(self.settings)
+        layout.pop("controls", None)                    # for the app's own pages; the window has no use for it
         text = json.dumps(layout, sort_keys=True)
         if text != self._last_layout:
             write_json(self.path("layout.json"), layout)

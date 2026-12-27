@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -345,7 +346,8 @@ class TestCalibrationIsSafe(unittest.TestCase):
         from bindstudio.engine.vjoy_out import FakeVJoy
         sys.path.insert(0, os.path.join(ROOT, "tests"))
         from test_engine import make_layout
-        api = app.Api()
+        with mock.patch.object(app, "PROFILES_DIR", os.path.join(tmp, "profiles")):    # never the real layouts
+            api = app.Api()
         api._layouts = {"LEFT": make_layout(), "RIGHT": make_layout()}
         api._sticks = {"LEFT": FakeStick("L"), "RIGHT": FakeStick("R")}
         api._router = Router(api._sticks, dict(api._layouts), FakeVJoy(), [])

@@ -178,7 +178,9 @@ export function mount(host, { onPick } = {}) {
   function names(c, p, x0, y0, w, h, smaller = 0) {
     const s = live[p.role],
       size = (w < 620 ? 13 : w < 860 ? 14.5 : 16) - smaller,
-      high = size * 1.28;
+      high = size * 1.28,
+      tight = size <= 9, // no smaller than this: leave the second jobs out instead
+      gap = tight ? 4 : 7;
     if (!smaller) {
       c.textBaseline = 'middle';
       c.lineJoin = 'round';
@@ -195,12 +197,12 @@ export function mount(host, { onPick } = {}) {
     p.spots
       .map(e => {
         const at = spotAt(e.spot).project(camera),
-          rows = e.rows.flatMap(r => {
+          rows = (tight && e.rows.some(r => !r.minor) ? e.rows.filter(r => !r.minor) : e.rows).flatMap(r => {
             // "Fire / Mine" takes two lines when it doesn't fit on one
             c.font = font(r);
             return c.measureText(r.text).width > wide ? r.text.split(' / ').map(text => ({ ...r, text })) : [r];
           });
-        return { spot: e.spot, rows, x: x0 + ((at.x + 1) / 2) * w, y: y0 + ((1 - at.y) / 2) * h, h: rows.length * high + 7 };
+        return { spot: e.spot, rows, x: x0 + ((at.x + 1) / 2) * w, y: y0 + ((1 - at.y) / 2) * h, h: rows.length * high + gap };
       })
       .sort((a, b) => a.x - b.x)
       .forEach(e => sides[e.x < middle ? 0 : 1].push(e));
@@ -239,14 +241,14 @@ export function mount(host, { onPick } = {}) {
       });
       edge = last;
       for (const e of [...list].reverse()) {
-        e.top = Math.min(e.top, edge - e.h);
+        e.top = Math.max(first - 6, Math.min(e.top, edge - e.h)); // never over the title
         edge = e.top;
       }
       const tx = right ? x0 + w * 0.745 : x0 + w * 0.255,
         dir = right ? -1 : 1;
       for (const e of list) {
         const away = hidden[e.spot],
-          mid = e.top + (e.h - 7) / 2,
+          mid = e.top + (e.h - gap) / 2,
           any = e.rows.some(r => pressed(r.cell, s));
         c.globalAlpha = away && !any ? 0.45 : 1;
         for (const pass of [0, 1]) {

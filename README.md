@@ -13,15 +13,17 @@ Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and bu
 - **Photo map.** Take a photo of your controller, press each button and click where it is. From then on the photo lights up as you play and shows what every button does. The VelocityOne Flightstick needs no photo: its 3D model is ready with everything marked. Share the map as a file with anyone who has the same model.
 - **Overlay.** Your button names on top of the game, lighting up as you press. Change the size, colours, transparency and place.
 - **3D view.** A model of your stick with every name on it. It moves when yours does. (Turtle Beach VelocityOne Flightstick so far.)
-- **Layouts.** One per game or ship. Copy, rename, share as a file.
-- **Elite Dangerous.** Change binds in the app and save them to the game.
+- **Any game.** Make a layout for each game: pick one Bind Studio found on your PC, or type any name. Copy, rename, share as a file.
+- **One place for your controllers.** See them in 3D, on a photo or as a list. Press a button and it shows what that button does, so you can change it.
+- **Elite Dangerous.** Bind Studio writes its binds. Change binds in the app and save them to the game.
 - **Star Citizen.** Reads your binds to name every button. It never writes to the game's files.
+- **Every other game.** Bind the buttons in the game, then type their names once. They show in 3D, on the photo and on the overlay.
 
 ![The overlay page](docs/overlay.png)
 
 ## Install
 
-Run `BindStudio-Setup-1.1.5.exe`. It brings everything along and leaves alone what you already have:
+Run `BindStudio-Setup-1.2.0.exe`. It brings everything along and leaves alone what you already have:
 
 - [vJoy](https://github.com/jshafer817/vJoy), the virtual controller the game sees
 - [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice. The installer puts Bind Studio on its allowed list

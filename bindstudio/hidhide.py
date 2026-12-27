@@ -252,7 +252,7 @@ def run_setup(cfg, dry_run: bool = False) -> Dict:
     paths = instance_paths_for(gaming, models_to_hide(cfg))
     if not paths:
         raise RuntimeError("HidHide lists no connected device matching the configured sticks - "
-                           "plug them in (and check Devices › Scan sees them) first.")
+                           "plug them in (and press Look again under Controllers) first.")
     inverse = _inverse(cli)
     self_listed = _is_listed(cli, image)
     cmds = commands(cli, image, paths, inverse=inverse, self_listed=self_listed)

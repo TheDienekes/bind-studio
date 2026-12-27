@@ -269,7 +269,7 @@ const Photo = (() => {
     d.onclose = () => { if (d.returnValue !== "ok") return; const name = $("ph-spot-name").value.trim(); if (name !== s.name) change(P.map.spots.map((x, i) => i === n ? { ...x, name } : x)); };
     d.returnValue = ""; d.showModal();
   }
-  const cap = t => t[0].toUpperCase() + t.slice(1);
+  const cap = t => t[0].toUpperCase() + t.slice(1), onPage = () => A.view === "controllers" && A.how === "photo";
 
   /* ---------------- the page ---------------- */
   function spotAt(e) {                                         // pointer position on the photo, 0..1
@@ -281,18 +281,16 @@ const Photo = (() => {
   const hit = (x, y) => P.map.spots.findIndex(s => Math.hypot((s.x - x) * P.sc.pw, (s.y - y) * P.sc.ph) < PIN * 1.6);
   const inside = v => Math.max(0, Math.min(1, v));
   function draw() {
-    if (A.view !== "photo") return;
+    if (!onPage()) return;
     const roles = (A.S && A.S.roles) || [], stage = $("ph-stage"), m = P.map;
-    $("ph-who").innerHTML = roles.length > 1 ? roles.map(r => `<button class="tab ${r === P.role ? "on" : ""}" data-r="${esc(r)}">${esc(cap(((A.S.caps || {})[r] || {}).word || r))}</button>`).join("") : "";
-    $("ph-who").querySelectorAll("button").forEach(b => b.onclick = () => { P.edit = false; open(b.dataset.r); });
     const show = !!(m && P.photo);
     $("ph-tools").classList.toggle("hidden", !show); $("ph-bar").classList.toggle("hidden", !show || !P.edit); $("ph-more-box").classList.toggle("hidden", !show);
     $("ph-edit").textContent = P.edit ? "Done" : "Mark buttons"; $("ph-edit").classList.toggle("primary", P.edit || !!m && !m.spots.length);
-    $("ph-names").classList.toggle("hidden", P.edit); document.querySelector('#ph-more [data-do="model"]').classList.toggle("hidden", !panelOf(P.role));
+    $("ph-names").classList.toggle("hidden", P.edit); ctlBar(); document.querySelector('#ph-more [data-do="model"]').classList.toggle("hidden", !panelOf(P.role));
     $("ph-names").querySelectorAll("button").forEach(b => { b.classList.toggle("on", b.dataset.n === P.names); b.setAttribute("aria-pressed", String(b.dataset.n === P.names)); });
     stage.classList.toggle("empty", !show); stage.classList.toggle("editing", P.edit); P.live = []; P.bar = "";
     if (!show) {
-      P.sig = "";
+      P.sig = ""; $("ctl-hint").textContent = "";
       stage.innerHTML = !m ? `<p>${roles.length ? "Loading…" : "Set up a controller first, then come back to add its photo."}</p>`
         : `<h2>Add a photo of your ${esc(word())}</h2><p>${panelOf(P.role) ? "We have a 3D model of this one, with every button already marked. Or use your own photo: take it" : "Take it"} straight on, in good light, with the buttons showing. Then press each button and click it in the photo. You can add more angles later.</p>
           <div class="actions">${panelOf(P.role) ? `<button class="btn primary" id="ph-model">Use the 3D model</button>` : ""}<button class="btn ${panelOf(P.role) ? "" : "primary"}" id="ph-first">Choose a photo</button><button class="btn" id="ph-import0">Open a shared map</button>${m.twin ? `<button class="btn" id="ph-twin">Use the photo from your ${esc(m.twin.word.replace(/ hand$/, " stick"))}</button>` : ""}</div>
@@ -302,8 +300,8 @@ const Photo = (() => {
     }
     P.sc = scene(room()); P.sig = signature(); stage.innerHTML = svg(P.sc);
     P.map.spots.forEach((s, n) => { const el = k => stage.querySelector("#ph-" + k); P.live.push({ s, all: pieces(s).map((p, i) => ({ p, dot: el(`p${n}-${i}`), row: el(`r${n}-${i}`) })), mark: el(`m${n}`), knob: el(`k${n}`), line: el(`l${n}`), box: el(`b${n}`), was: {}, moved: 0 }); });
-    $("ph-hint").textContent = P.edit ? "Drag a mark to move it. Click one to rename it or take it off." : !m.spots.length ? "Nothing is marked yet. Press Mark buttons to start."
-      : P.names === "game" && !P.map.spots.some((s, n) => rowsOf(s, n).length) ? "This layout has no names for these buttons yet. Show Buttons to see what each one is called." : "The picture follows your real controller. Names change with your layout.";
+    $("ctl-hint").textContent = P.edit ? "Drag a mark to move it. Click one to rename it or take it off." : !m.spots.length ? "Nothing is marked yet. Press Mark buttons to start."
+      : P.names === "game" && !P.map.spots.some((s, n) => rowsOf(s, n).length) ? "This layout has no names for these buttons yet. Show Buttons to see what each one is called." : "The picture follows your real controller. Click a mark to see what it does.";
     bar(); light();
   }
   const signature = () => JSON.stringify([room(), P.role, P.edit, P.names, P.map && P.map.spots, A.ov && A.ov.all.panels.find(p => p.role === P.role), ((A.S || {}).labels || {})[P.role]]);
@@ -357,7 +355,8 @@ const Photo = (() => {
   $("ph-remove").onclose = async () => { if ($("ph-remove").returnValue === "yes") take(await call("device_map_remove", P.role)); $("ph-remove").returnValue = ""; };
   const stage = $("ph-stage"); let drag = null;
   stage.onpointerdown = e => {
-    if (!P.edit || !P.photo || e.button) return;
+    if (!P.photo || e.button) return;
+    if (!P.edit) { const n = hit(...spotAt(e)); if (n >= 0) selectPart(P.role, P.map.spots[n].controls); return; }
     const [x, y] = spotAt(e), n = P.crop ? -1 : hit(x, y); drag = { n, x, y, far: false };
     if ((n >= 0 || P.crop) && stage.setPointerCapture) try { stage.setPointerCapture(e.pointerId); } catch (_) {}
   };
@@ -378,16 +377,19 @@ const Photo = (() => {
   stage.ondragover = e => { e.preventDefault(); stage.classList.add("over"); };
   stage.ondragleave = () => stage.classList.remove("over");
   stage.ondrop = e => { e.preventDefault(); stage.classList.remove("over"); if (P.map) takePhoto(e.dataTransfer.files[0], !!P.photo); };
-  document.addEventListener("paste", e => { if (A.view === "photo" && P.map && !P.photo) { const f = [...(e.clipboardData || {}).files || []].find(f => f.type.startsWith("image/")); if (f) takePhoto(f, false); } });
+  document.addEventListener("paste", e => { if (onPage() && P.map && !P.photo) { const f = [...(e.clipboardData || {}).files || []].find(f => f.type.startsWith("image/")); if (f) takePhoto(f, false); } });
   document.addEventListener("click", e => { if (!$("ph-more-box").contains(e.target)) $("ph-more-box").open = false; });
 
   return {
-    enter() {
+    enter(want) {                                              // want: the controller picked in the other views, or "all"
       const roles = (A.S && A.S.roles) || [];
       if (!roles.includes(P.role)) { P.role = null; P.map = null; P.photo = null; }
+      if (roles.includes(want) && want !== P.role) { P.role = want; P.map = null; P.photo = null; P.edit = false; }
       draw(); if (roles.length) open(P.role || roles[0]);
     },
-    openFor(role) { P.role = role; P.edit = false; nav("photo"); },
+    show(role) { P.edit = false; open(role); },
+    role: () => P.role,
+    marking: () => P.edit,
     tick() {                                                   // every state poll while the page is open
       const roles = (A.S && A.S.roles) || []; if (!P.role && roles.length) { open(P.role = roles[0]); return; }
       if (P.map && !P.photo && !!panelOf(P.role) !== !!$("ph-model")) draw();      // the names came in after the page

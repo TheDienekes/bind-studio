@@ -109,7 +109,7 @@ def _load_settings(path: str, tell) -> object:
              f"The {problem} one is kept as {os.path.basename(aside)}.")
     else:
         _first_settings(path)
-        tell(f"Your settings file was {problem} and there was no copy of it. Name your controllers again under Devices. "
+        tell(f"Your settings file was {problem} and there was no copy of it. Name your controllers again under Controllers. "
              f"The {problem} one is kept as {os.path.basename(aside)}.")
     return load_config(path)
 
@@ -148,7 +148,8 @@ from hosas.files import replacing, set_aside  # noqa: E402
 from bindstudio.engine.router import Router, load_config, routes_from_profile  # noqa: E402
 from bindstudio.engine.vjoy_out import VJoy, VJoyError  # noqa: E402
 from bindstudio.engine import editor  # noqa: E402
-from bindstudio.profiles import GAMES, ProfileError, ProfileStore  # noqa: E402
+from bindstudio import games as game_list  # noqa: E402
+from bindstudio.profiles import GAMES, OTHER, ProfileError, ProfileStore  # noqa: E402
 from bindstudio.devices import Registry, add_role_to_config, class_of, role_name, role_word, title_of, ROLE_WORDS  # noqa: E402
 from bindstudio import devicemap, known  # noqa: E402
 from bindstudio import overlay as overlay_files, starcitizen  # noqa: E402
@@ -185,7 +186,7 @@ DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 #: which id is which hand in DEFAULT_PROFILE
 STARTER_DEVICES = os.path.join(ROOT, "examples", "devices.json")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.1.5"
+APP_VERSION = "1.2.0"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -268,7 +269,7 @@ class Api:
                 except (ValueError, TypeError, AttributeError, KeyError):
                     aside = set_aside(path)
                     self._notices.append(f"What {role_word(role)} was taught was damaged and is kept as {os.path.basename(aside)}. "
-                                         "If its buttons look wrong now, teach it again under Devices.")
+                                         "If its buttons look wrong now, teach it again under Controllers.")
                     continue
                 if lay.name != SELF_DESCRIBED:
                     lay.name = f"velocityone-{role}" if same_model else f"layout-{role}"
@@ -354,11 +355,24 @@ class Api:
                     self._store.create(FIRST_PROFILE, "elite-dangerous", DEFAULT_PROFILE,
                                        binds_from=DEFAULT_BINDS if os.path.isfile(DEFAULT_BINDS) else None,
                                        notes="created from examples/ on first run")
+            self._name_old_games()
             active = self._store.active()
             if active is not None:
                 self._use(active)
         except Exception as exc:              # keep the app usable on the example files
             self._profile_error = _say(exc)
+
+    def _name_old_games(self) -> None:
+        """Before 1.2 every game without a binds file was "Other game", and it
+        showed Star Citizen's names whenever Star Citizen was installed. Those
+        layouts become Star Citizen's, so nothing they show changes."""
+        for p in self._store.list():
+            if p.game != OTHER or p.game_name is not None:
+                continue
+            p.game_name, source = "", overlay_files.read_names(p.folder)["source"]
+            if source == "star-citizen" or source == "auto" and self._sc_file():
+                p.game = "star-citizen"
+            p.save(touch=False)
 
     def _use(self, profile) -> None:
         self._profile = profile
@@ -405,14 +419,16 @@ class Api:
             return {"error": _say(exc)}
 
     def profile_new(self, name: str, game: str, keep_binds: bool = True) -> dict:
-        """New profile for ``game``, starting from the current profile's routing
-        (the physical -> vJoy table is about the sticks, not the game)."""
+        """New profile for ``game`` (one of GAMES, or any name the user typed),
+        starting from the current profile's routing (the physical -> vJoy table
+        is about the sticks, not the game)."""
         try:
             src = self._profile
+            game, game_name = game_list.find(game)
             p = self._store.create(
                 name, game, src.routing_path if src else DEFAULT_PROFILE,
                 binds_from=(src.binds_path if src and src.binds_path else DEFAULT_BINDS),
-                keep_binds=bool(keep_binds),
+                keep_binds=bool(keep_binds), game_name=game_name,
                 deploy_to=(src.deploy_to if src and src.game == game else None))
             st = self._switch(p)
             if not p.game_info["binds"]:                 # "any game": the whole stick, 1:1
@@ -421,6 +437,23 @@ class Api:
                     st = filled
                     st["note"] = f"new routing-only profile — {len(filled['added'])} extra control(s) routed so the game sees every button and axis 1:1"
             return st
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def games(self) -> dict:
+        """What the "which game?" list suggests: the known ones, the ones on this PC, popular ones."""
+        try:
+            return game_list.suggestions()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def profile_set_game(self, game: str) -> dict:
+        """This layout is for another game: a known one, or any name typed."""
+        try:
+            if not self._profile:
+                return {"error": "make a layout first"}
+            self._use(self._store.set_game(self._profile.name, *game_list.find(game)))
+            return {**self.state(), "ok": True}
         except Exception as exc:
             return {"error": _say(exc)}
 
@@ -1028,7 +1061,7 @@ class Api:
             st["note"] = (f"imported as '{res['profile']}': {len(res['matches'])} device(s) matched"
                           + (f", layouts installed for {', '.join(res['layouts_installed'])}" if res["layouts_installed"] else "")
                           + (f"; NOT matched: {', '.join(m['product'] or m['package_role'] for m in res['missing'])}" if res["missing"] else "")
-                          + ". Check the Bindings panel, then Save to game.")
+                          + ". Check it under Controllers, then save it to the game.")
             return st
         except (AttributeError, KeyError, TypeError, json.JSONDecodeError):
             return {"error": "This package is damaged or was made by something else."}
@@ -1404,14 +1437,16 @@ class Api:
     # ------------------------------------------------------------ overlay and 3D view
 
     def _names_source(self, chosen: str, folder_file: str) -> tuple:
-        """(source in use, Star Citizen file or None) for the active layout."""
-        info = self._profile.game_info if self._profile else {}
-        sc = folder_file if folder_file and os.path.isfile(folder_file) else starcitizen.find_actionmaps()
-        if chosen == "auto":
-            if info.get("binds"):
-                return "elite", sc
-            return ("star-citizen" if sc else "own"), sc
-        return chosen, sc
+        """(source in use, Star Citizen file or None) for the active layout. A
+        layout takes names from its own game or from the user, never from another game."""
+        game = self._profile.game if self._profile else ""
+        own_reader = {"elite-dangerous": "elite", "star-citizen": "star-citizen"}.get(game, "own")
+        source = "own" if chosen == "own" else own_reader
+        return source, self._sc_file(folder_file) if source == "star-citizen" else None
+
+    def _sc_file(self, chosen: Optional[str] = None) -> Optional[str]:
+        chosen = self._overlay.settings.get("sc_file", "") if chosen is None else chosen
+        return chosen if chosen and os.path.isfile(chosen) else starcitizen.find_actionmaps()
 
     def _overlay_layout(self, settings: dict) -> dict:
         """Everything the overlay and the 3D view write next to a control."""
@@ -1522,7 +1557,7 @@ class Api:
             return {"error": _say(exc)}
 
     def overlay_source(self, source: str) -> dict:
-        """Where this layout's names come from: auto, elite, star-citizen or own."""
+        """Where this layout's names come from: auto (its game) or own (only what the user types)."""
         if source not in overlay_files.SOURCES or not self._profile:
             return {"error": "that is not a place names can come from"}
         data = overlay_files.read_names(self._profile.folder)
@@ -1719,10 +1754,10 @@ class Api:
             self._router.error = self._vjoy_error
             return self.state()
         if on and not self._cfg.devices:
-            self._router.error = "No controller has been named yet. Add one under Devices."
+            self._router.error = "No controller has been named yet. Add one under Controllers."
             return self.state()
         if on and not (self._layout.axes or self._layout.buttons):
-            self._router.error = "The app doesn't know this controller's buttons yet. Teach it under Devices."
+            self._router.error = "The app doesn't know this controller's buttons yet. Teach it under Controllers."
             return self.state()
         self._router.toggle(bool(on))
         return self.state()
@@ -1902,6 +1937,7 @@ class Api:
             }
         return {
             **snap,
+            "version": APP_VERSION,
             "profile": self._profile_path,
             "binds": self._binds_path,
             **self._profile_state(),
@@ -2326,7 +2362,7 @@ def setup_check(out_path: str) -> int:
 
 def window_check(out_path: str) -> int:
     """``BindStudio.exe --check-window file``: open the app in a window nobody
-    sees, walk to the overlay, the 3D page and the photo map, write what happened to ``file``
+    sees, walk to the overlay, the 3D view and the photo map, write what happened to ``file``
     and the 3D picture next to it. Leaves the engine and the overlay off."""
     import base64
     import json
@@ -2345,10 +2381,10 @@ def window_check(out_path: str) -> int:
             window.evaluate_js("window.__e=[]; window.onerror=(m)=>{__e.push(String(m))}; showMode('app'); nav('overlay'); 1")
             time.sleep(1.5)
             report["overlay_names"] = window.evaluate_js("document.querySelectorAll('#ov-fit .ovc').length")
-            window.evaluate_js("nav('three'); 1")
+            window.evaluate_js("nav('controllers', 'three'); 1")
             time.sleep(2)
             report["three"] = window.evaluate_js("document.getElementById('three-msg') ? document.getElementById('three-msg').textContent : 'drawn'")
-            window.evaluate_js("nav('photo'); 1")
+            window.evaluate_js("nav('controllers', 'photo'); 1")
             time.sleep(2)
             report["photo"] = window.evaluate_js("document.querySelector('#ph-stage image') ? 'drawn, ' + document.querySelectorAll('#ph-stage text').length + ' names' : document.getElementById('ph-stage').textContent")
             report["model_marks"] = window.evaluate_js("A.three ? Object.keys(A.three.picture().spots).length : 0")
@@ -2405,8 +2441,8 @@ def buttons_check(out_path: str) -> int:
       window.addEventListener('unhandledrejection', e => errors.push('promise: ' + (e.reason && e.reason.message || e.reason)));
       window.confirm = () => true; window.prompt = () => 'Pressed'; window.alert = () => {};
       showMode('app');
-      for (const page of ['home','devices','layout','game','details','overlay','three','photo']) {
-        nav(page); await wait(700);
+      for (const page of ['home','controllers three','controllers photo','controllers list','overlay','settings']) {
+        nav(...page.split(' ')); await wait(700);
         const pressed = [], said = new Set(), seen = new Set(), root = document.getElementById('app') || document.body;
         for (let i = 0; i < 90; i++) {
           const name = b => (b.id || '') + '|' + (b.dataset.act || b.dataset.mode || '') + '|' + b.textContent.trim().slice(0, 30);
@@ -2417,7 +2453,7 @@ def buttons_check(out_path: str) -> int:
           catch (e) { errors.push(page + ' ' + name(b) + ': ' + e.message); }
           await wait(140);
           document.querySelectorAll('.msg.err').forEach(m => said.add(m.textContent.replace('✕', '').trim().slice(0, 200)));
-          if (A.mode !== 'app') { showMode('app'); nav(page); await wait(200); }
+          if (A.mode !== 'app') { showMode('app'); nav(...page.split(' ')); await wait(200); }
         }
         out[page] = {pressed, said: [...said], errors: errors.splice(0)}; window.__buttons = JSON.stringify(out);
       }
@@ -2435,7 +2471,7 @@ def buttons_check(out_path: str) -> int:
             report["pages"] = json.loads(window.evaluate_js("window.__buttons || '{}'"))
             state = api.state()
             report["after"] = {"error": state.get("error"), "layouts": [p["name"] for p in state["profiles"]], "roles": state["roles"]}
-            report["ok"] = len(report["pages"]) == 8 and not any(p["errors"] for p in report["pages"].values())
+            report["ok"] = len(report["pages"]) == 6 and not any(p["errors"] for p in report["pages"].values())
         except Exception as exc:
             report["error"] = _say(exc)
         finally:

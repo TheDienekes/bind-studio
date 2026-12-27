@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -76,7 +77,8 @@ class TestAddRole(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cfg_path = os.path.join(tmp, "hosas.toml")
             open(cfg_path, "w", encoding="utf-8").write("# fresh\n[vjoy]\nbuttons = 32\npovs = 1\n")
-            api = app.Api(cfg_path)
+            with mock.patch.object(app, "PROFILES_DIR", os.path.join(tmp, "profiles")):    # never the real layouts
+                api = app.Api(cfg_path)
             api._registry = Registry(os.path.join(tmp, "registry.json"))
             api._registry.merge([{**SEEN[0], "serial": "S1"}, {**SEEN[0], "serial": "S2"}])
             api._open_sticks = lambda: None          # no hardware here

@@ -13,7 +13,7 @@
 
 #define AppName "Bind Studio"
 #ifndef AppVersion
-  #define AppVersion "1.1.5"
+  #define AppVersion "1.2.0"
 #endif
 #define Publisher "Bind Studio"
 #define ExeName "BindStudio.exe"

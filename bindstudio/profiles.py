@@ -43,12 +43,15 @@ GAMES: Dict[str, dict] = {
         "deploy_hint": "",
     },
     "vjoy-only": {
-        "label": "Other game (bind vJoy in-game)",
+        "label": "Another game",
         "binds": False,
         "suffix": "",
         "deploy_hint": "",
     },
 }
+
+#: any game that is not in the list above; the layout keeps its name
+OTHER = "vjoy-only"
 
 _BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 _RESERVED = re.compile(r"(con|prn|aux|nul|com\d|lpt\d)\s*(\.|$)", re.I)
@@ -72,6 +75,7 @@ class ProfileError(Exception):
 class Profile:
     name: str
     game: str = "elite-dangerous"
+    game_name: Optional[str] = None       # what OTHER is called; None = made before 1.2 and never asked
     folder: str = ""
     routing: str = "routing.xml"          # relative to folder, or absolute
     binds: Optional[str] = None           # relative to folder, or absolute, or None
@@ -96,7 +100,11 @@ class Profile:
 
     @property
     def game_info(self) -> dict:
-        return GAMES.get(self.game, GAMES["vjoy-only"])
+        return GAMES.get(self.game, GAMES[OTHER])
+
+    @property
+    def game_label(self) -> str:
+        return (self.game_name if self.game_info is GAMES[OTHER] else "") or self.game_info["label"]
 
     @property
     def binds_suffix(self) -> str:
@@ -177,15 +185,16 @@ class Profile:
         known = {f for f in cls.__dataclass_fields__}  # type: ignore[attr-defined]
         return cls(**{k: v for k, v in data.items() if k in known})
 
-    def save(self) -> None:
-        self.updated = _now()
+    def save(self, touch: bool = True) -> None:
+        if touch:
+            self.updated = _now()
         os.makedirs(self.folder, exist_ok=True)
         with replacing(os.path.join(self.folder, "profile.json")) as fh:
             json.dump(self.to_dict(), fh, indent=2)
 
     def summary(self) -> dict:
         return {
-            "name": self.name, "game": self.game, "game_label": self.game_info["label"],
+            "name": self.name, "game": self.game, "game_label": self.game_label,
             "has_binds": bool(self.binds_path), "preset": self.preset,
             "folder": self.folder, "routing": self.routing_path, "binds": self.binds_path,
             "deploy_to": self.deploy_to, "deploy_hint": self.game_info["deploy_hint"],
@@ -281,7 +290,7 @@ class ProfileStore:
 
     def create(self, name: str, game: str, routing_from: str,
                binds_from: Optional[str] = None, keep_binds: bool = True,
-               deploy_to: Optional[str] = None, notes: str = "") -> Profile:
+               deploy_to: Optional[str] = None, notes: str = "", game_name: str = "") -> Profile:
         """A new profile from existing files (copied in, never linked).
 
         ``keep_binds=False`` strips every vJoy binding from the copied binds
@@ -299,7 +308,7 @@ class ProfileStore:
         folder = self._folder_for(name)
         os.makedirs(folder, exist_ok=False)
         shutil.copy2(routing_from, os.path.join(folder, "routing.xml"))
-        p = Profile(name=name, game=game, folder=folder, routing="routing.xml",
+        p = Profile(name=name, game=game, game_name=game_name, folder=folder, routing="routing.xml",
                     notes=notes, created=_now())
         info = GAMES[game]
         if info["binds"]:
@@ -325,7 +334,7 @@ class ProfileStore:
         folder = self._folder_for(new_name)
         os.makedirs(folder, exist_ok=False)
         shutil.copy2(src.routing_path, os.path.join(folder, "routing.xml"))
-        p = Profile(name=new_name, game=src.game, folder=folder, routing="routing.xml",
+        p = Profile(name=new_name, game=src.game, game_name=src.game_name, folder=folder, routing="routing.xml",
                     deploy_to=src.deploy_to, notes=src.notes, created=_now())
         if src.binds_path and os.path.isfile(src.binds_path):
             fname = new_name + src.binds_suffix
@@ -362,6 +371,19 @@ class ProfileStore:
         p.save()
         if was_active:
             self.set_active(new_name)
+        return p
+
+    def set_game(self, name: str, game: str, game_name: str = "") -> Profile:
+        """Say which game this layout is for. Elite's layouts hold Elite's own
+        file, so they can't become another game's, or the other way round."""
+        p = self.get(name)
+        if game not in GAMES:
+            raise ProfileError(f"unknown game {game!r}")
+        if GAMES[game]["binds"] != p.game_info["binds"]:
+            other = GAMES[game]["label"] if GAMES[game]["binds"] else p.game_label
+            raise ProfileError(f"{other} keeps its binds in a file of its own, so it needs its own layout. Make a new one instead.")
+        p.game, p.game_name = game, game_name
+        p.save()
         return p
 
     def delete(self, name: str) -> str:

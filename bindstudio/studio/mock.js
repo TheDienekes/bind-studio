@@ -49,13 +49,19 @@
       IncreaseEnginesPower: [r0, "hat", 1, "Up"], IncreaseSystemsPower: [r0, "hat", 1, "Left"], IncreaseWeaponsPower: [r0, "hat", 1, "Right"],
     };
   }
+  const label = p => ({ "elite-dangerous": "Elite Dangerous", "star-citizen": "Star Citizen" })[p.game] || p.game_name || "Another game";
+  const find = g => ({ "elite dangerous": "elite-dangerous", "star citizen": "star-citizen" })[g.toLowerCase()] || (["elite-dangerous", "star-citizen", "vjoy-only"].includes(g) ? g : null);
   function profileInfo() {
     const p = M.active; if (!p) return null;
     const ds = p.game === "elite-dangerous" ? (p.deploy_to ? (p.synced ? { code: "synced", text: "game folder has this exact file" } : p.stale ? { code: "stale", text: "game folder has a DIFFERENT copy" } : { code: "missing", text: "not in the game folder yet" }) : { code: "no-folder", text: "game folder not set" }) : { code: "n/a", text: "" };
-    return { name: p.name, game: p.game, game_label: p.game === "elite-dangerous" ? "Elite Dangerous" : "Other game (bind vJoy in-game)", has_binds: p.game === "elite-dangerous", preset: p.name, deploy_status: ds, deploy_to: p.deploy_to, deploy_hint: "%LOCALAPPDATA%\\Frontier Developments\\Elite Dangerous\\Options\\Bindings", updated_age: "2 min ago", folder: "C:\\...\\profiles\\" + p.name, updated: "2026-09-09T12:00:00" };
+    return { name: p.name, game: p.game, game_label: label(p), has_binds: p.game === "elite-dangerous", preset: p.name, deploy_status: ds, deploy_to: p.deploy_to, deploy_hint: "%LOCALAPPDATA%\\Frontier Developments\\Elite Dangerous\\Options\\Bindings", updated_age: "2 min ago", folder: "C:\\...\\profiles\\" + p.name, updated: "2026-09-09T12:00:00" };
   }
   M.ov = window.OVERLAY_FIXTURE;      // tools/overlay-fixture.json, added by tools/studio-preview.py
-  const ov = () => JSON.parse(JSON.stringify(M.ov));
+  const ov = () => {
+    const o = JSON.parse(JSON.stringify(M.ov)); o.all.controls = {};
+    for (const c of o.all.panels.flatMap(p => p.lines.flat())) if (c.ref) o.all.controls[[c.ref.role, c.ref.kind, c.ref.number, c.ref.direction].filter(Boolean).join(".")] = { text: c.text, minor: c.minor, own: false };
+    return o;
+  };
   function state() {
     M.t++;
     const sticks = {};
@@ -71,10 +77,10 @@
     for (const d of M.vjoy.devices) vjoys[d.device] = { axes: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(i => [i, M.enabled ? Math.sin(M.t / 5 + i) * .4 : 0])), buttons: Object.fromEntries(Array.from({ length: 32 }, (_, i) => [i + 1, M.enabled && (M.t + i) % 40 < 3])), povs: { 1: null } };
     const cal = M.cal ? { role: M.cal.role, index: M.cal.index, total: M.cal.steps.length, prompt: M.cal.steps[M.cal.index] || "done", kind: "axis", samples: M.cal.samples, log: M.cal.log, auto: M.cal.index >= 8 && M.cal.index < 12, collect: M.cal.index === 12, progress: M.cal.index === 12 ? `${Math.min(24, M.cal.samples)} buttons so far` : "", armed: true } : null;
     return {
-      enabled: M.enabled, fps: M.enabled ? 200 : 0, sticks, vjoy: {}, vjoys, routes: 42,
+      version: "0.0.0", enabled: M.enabled, fps: M.enabled ? 200 : 0, sticks, vjoy: {}, vjoys, routes: 42,
       profile: "C:\\...\\profiles\\HOSAS\\routing.xml", binds: M.active && M.active.game === "elite-dangerous" ? "C:\\...\\profiles\\HOSAS\\HOSAS.4.2.binds" : null,
-      profile_info: profileInfo(), profiles: M.profiles.map(p => ({ name: p.name, game: p.game, game_label: p.game === "elite-dangerous" ? "Elite Dangerous" : "Other game (bind vJoy in-game)", updated: "2026-09-09T12:00:00" })),
-      games: [{ id: "elite-dangerous", label: "Elite Dangerous", binds: true }, { id: "star-citizen", label: "Star Citizen", binds: false }, { id: "vjoy-only", label: "Other game (bind vJoy in-game)", binds: false }],
+      profile_info: profileInfo(), profiles: M.profiles.map(p => ({ name: p.name, game: p.game, game_label: label(p), updated: "2026-09-09T12:00:00" })),
+      games: [{ id: "elite-dangerous", label: "Elite Dangerous", binds: true }, { id: "star-citizen", label: "Star Citizen", binds: false }, { id: "vjoy-only", label: "Another game", binds: false }],
       profile_error: null, join: { chains: 42, wasted: 3, dead: 0 },
       vjoy_error: M.vjoy.error, vjoy_info: null,
       vjoy_devices: M.vjoy.devices, stick_errors: {},
@@ -112,7 +118,9 @@
     set_function: async (role, kind, number, fn, dir, half) => { for (const [f, v] of Object.entries(M.functions)) if (v[0] === role && v[1] === kind && v[2] === +number && (v[3] || null) === (dir || null) && (v[4] || null) === (half || null)) delete M.functions[f]; if (fn) M.functions[fn] = [role, kind, +number, dir || null, half || null]; if (M.active) M.active.stale = M.active.synced; if (M.active) M.active.synced = false; return { ...state(), ok: true }; },
     set_inverted: async () => ({ ...state(), ok: true }), set_target: async () => ({ ...state(), note: "swapped" }), move_route: async () => ({ ...state(), ok: true }),
     capture_start: async () => ({ ok: true }), capture_poll: async () => ({ found: M.moved.size ? { role: M.roles.find(r => M.moved.has(r.key)).id, kind: "button", number: 3 } : null }), capture_stop: async () => ({ ok: true }),
-    profile_new: async (name, game, keep) => { const p = { name, game, deploy_to: game === "elite-dangerous" ? "C:\\Users\\you\\AppData\\Local\\Frontier Developments\\Elite Dangerous\\Options\\Bindings" : null, synced: false, stale: false }; M.profiles.push(p); M.active = p; if (!keep) M.functions = {}; return state(); },
+    profile_new: async (name, game, keep) => { const known = find(game), p = { name, game: known || "vjoy-only", game_name: known ? "" : game, deploy_to: game === "elite-dangerous" ? "C:\\Users\\you\\AppData\\Local\\Frontier Developments\\Elite Dangerous\\Options\\Bindings" : null, synced: false, stale: false }; M.profiles.push(p); M.active = p; if (!keep) M.functions = {}; return state(); },
+    games: async () => ({ known: [{ id: "elite-dangerous", label: "Elite Dangerous", binds: true }, { id: "star-citizen", label: "Star Citizen", binds: false }], here: ["No Man's Sky", "Battlefield 2042"], popular: ["DCS World", "X-Plane 12"] }),
+    profile_set_game: async game => { const known = find(game); Object.assign(M.active, { game: known || "vjoy-only", game_name: known ? "" : game }); return state(); },
     profile_select: async name => { M.active = M.profiles.find(p => p.name === name) || M.active; return state(); },
     layout_fit: async () => state(),
     profile_clone: async name => { const p = { ...M.active, name, synced: false }; M.profiles.push(p); M.active = p; return state(); },

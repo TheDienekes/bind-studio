@@ -27,6 +27,8 @@ from typing import Dict, List, Optional
 from hosas.files import replacing
 from hosas.gremlin import parse_profile
 from bindstudio.engine.layout import ReportLayout
+from bindstudio.games import find as find_game
+from bindstudio.profiles import GAMES, OTHER
 from hosas.binds import parse_binds, split_filename
 
 FORMAT = 1
@@ -52,7 +54,7 @@ def build_manifest(profile, cfg, layouts: Dict[str, object], author: str = "", n
             "layout": f"layouts/{d.role}.json" if d.role in layouts else None,
         })
     ids = cfg.vjoy_ids()
-    game = {"id": profile.game, "label": profile.game_info["label"]}
+    game = {"id": profile.game, "label": profile.game_label}
     if profile.binds_path and os.path.isfile(profile.binds_path):
         b = parse_binds(profile.binds_path)
         game["binds_version"] = f"{b.major_version}.{b.minor_version}" if b.major_version else None
@@ -173,8 +175,15 @@ def import_package(path: str, store, cfg, name: str, layouts_dir: str,
     # Roles in the routing table are GUIDs from the author's config; remap
     # them to this PC's GUIDs for the matching roles.
     _remap_guids(routing, manifest, cfg, role_map)
-    game = manifest.get("game", {}).get("id", "elite-dangerous")
-    p = store.create(name, game, routing, binds_from=binds_src, keep_binds=True,
+    about = manifest.get("game", {})
+    game, game_name = about.get("id", "elite-dangerous"), ""
+    if game not in GAMES or game == OTHER:       # a game this copy has no reader for is just a name
+        game, game_name = find_game(about.get("label"))
+        if GAMES[game]["binds"]:
+            game, game_name = OTHER, ""
+        if game_name.startswith("Other game (") or game_name == GAMES[OTHER]["label"]:
+            game_name = ""
+    p = store.create(name, game, routing, binds_from=binds_src, keep_binds=True, game_name=game_name,
                      notes=f"imported from {os.path.basename(path)}"
                            + (f" by {manifest.get('author')}" if manifest.get("author") else ""))
     for f in (routing, binds_src):
