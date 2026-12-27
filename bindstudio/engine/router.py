@@ -331,6 +331,7 @@ class Router:
                 role: {
                     "connected": st.connected,
                     "endless": [k for k, a in self.layout_for(role).axes.items() if a.endless],
+                    "inverted": [k for k, a in self.layout_for(role).axes.items() if a.invert],
                     "layout": {"axes": len(self.layout_for(role).axes),
                                "buttons": len(self.layout_for(role).buttons),
                                "hats": len(self.layout_for(role).hats)},

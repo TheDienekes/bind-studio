@@ -32,6 +32,13 @@ export const axis = (s, n) => {
   const v = s && s.axes ? +s.axes[n] || 0 : 0;
   return Math.abs(v) < 0.04 ? 0 : v;
 };
+// How the stick itself moves, whichever way round its layout counts. The hardware
+// counts up to the right, clockwise and TOWARDS you: forward is the low end.
+export function lean(s) {
+  const raw = n => (s && s.inverted && s.inverted.includes(n) ? -axis(s, n) : axis(s, n));
+  // three.js angles: +x tips the grip towards you, +y turns it counter-clockwise, +z tips it left
+  return { x: raw(2) * 0.22, y: -raw(3) * 0.35, z: -raw(1) * 0.22, lever: n => -raw(n) * 0.5 };
+}
 export function pressed(cell, s) {
   if (!s) return false;
   if (cell.key === 'look') return !!(axis(s, 4) || axis(s, 5));
@@ -133,11 +140,11 @@ export function mount(host, { onPick } = {}) {
   function pose(p) {
     const s = live[p.role],
       on = new Set(p.cells.filter(c => c.spot && pressed(c, s)).map(c => c.spot));
-    head.rotation.set(rest.head.x - axis(s, 2) * 0.22, -axis(s, 3) * 0.35, -axis(s, 1) * 0.22);
+    const to = lean(s);
+    head.rotation.set(rest.head.x + to.x, to.y, to.z);
     for (const side of ['ll', 'rl']) {
-      const c = p.cells.find(c => c.spot === side && c.lever && c.ref),
-        v = c ? axis(s, c.ref.number) : 0;
-      arms[side].rotation.x = rest.arm - v * 0.5;
+      const c = p.cells.find(c => c.spot === side && c.lever && c.ref);
+      arms[side].rotation.x = rest.arm + (c ? to.lever(c.ref.number) : 0);
     }
     for (const name in parts) for (const o of parts[name]) o.material = on.has(name) ? glow : o.userData.plain;
     stick.updateMatrixWorld(true);

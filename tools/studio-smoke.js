@@ -197,6 +197,10 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   console.log("3D view");
   await click(doc.querySelector('.navbtn[data-view="three"]')); await sleep(300);
   check(viewOn() === "v-three" && /can't show 3D/.test(text($("three-msg"))), "no graphics here, so it says so instead of breaking");
+  const lean = (axes, inverted = []) => window.BindStudio3D.lean({ axes, inverted });
+  check(lean({ 2: -1 }).x < 0 && lean({ 2: 1 }).x > 0, "3D: pushing the stick forward (the low end) tips the model away, pulling tips it back");
+  check(lean({ 2: 1 }, [2]).x < 0, "3D: still right when the layout counts that axis the other way round");
+  check(lean({ 1: 1 }).z < 0 && lean({ 3: 1 }).y < 0 && lean({ 6: 1 }).lever(6) < 0, "3D: right is right, clockwise is clockwise, a lever pushed up goes up");
 
   console.log("theme + set up again");
   $("theme").value = "dark"; $("theme").dispatchEvent(new window.Event("change"));

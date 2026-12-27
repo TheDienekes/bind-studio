@@ -434,6 +434,9 @@ class TestRouter(unittest.TestCase):
         snap = self.router.snapshot()
         self.assertEqual(snap["routes"], 6)
         self.assertEqual(snap["sticks"]["LEFT"]["axes"]["2"], -1.0)
+        self.assertEqual(snap["sticks"]["LEFT"]["inverted"], [])      # the 3D model asks which way round an axis counts
+        self.router.layout_for("LEFT").axes[2].invert = True
+        self.assertEqual(self.router.snapshot()["sticks"]["LEFT"]["inverted"], [2])
         self.assertIn("vjoy", snap)
 
     def test_thread_runs_and_stops(self):
