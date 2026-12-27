@@ -2396,7 +2396,7 @@ def buttons_check(out_path: str) -> int:
 
     api = Pressed()
     api._overlay.settings["on"] = False
-    window = webview.create_window("Bind Studio check", studio_ui, js_api=api, width=1280, height=860, hidden=True)
+    window = webview.create_window("Bind Studio check", studio_ui, js_api=api, width=1280, height=860, x=-6000, y=0, focus=False)
     api._window = window
     report: dict = {"ok": False, "pages": {}}
     script = """(async () => {
@@ -2419,9 +2419,9 @@ def buttons_check(out_path: str) -> int:
           document.querySelectorAll('.msg.err').forEach(m => said.add(m.textContent.replace('✕', '').trim().slice(0, 200)));
           if (A.mode !== 'app') { showMode('app'); nav(page); await wait(200); }
         }
-        out[page] = {pressed, said: [...said], errors: errors.splice(0)};
+        out[page] = {pressed, said: [...said], errors: errors.splice(0)}; window.__buttons = JSON.stringify(out);
       }
-      window.__buttons = JSON.stringify(out);
+      window.__pressed = true;
     })(); 1"""
 
     def walk():
@@ -2430,12 +2430,12 @@ def buttons_check(out_path: str) -> int:
             time.sleep(3)
             window.evaluate_js(script)
             until = time.time() + 100
-            while time.time() < until and not window.evaluate_js("window.__buttons || ''"):
+            while time.time() < until and not window.evaluate_js("!!window.__pressed"):
                 time.sleep(1)
             report["pages"] = json.loads(window.evaluate_js("window.__buttons || '{}'"))
             state = api.state()
             report["after"] = {"error": state.get("error"), "layouts": [p["name"] for p in state["profiles"]], "roles": state["roles"]}
-            report["ok"] = bool(report["pages"]) and not any(p["errors"] for p in report["pages"].values())
+            report["ok"] = len(report["pages"]) == 8 and not any(p["errors"] for p in report["pages"].values())
         except Exception as exc:
             report["error"] = _say(exc)
         finally:
