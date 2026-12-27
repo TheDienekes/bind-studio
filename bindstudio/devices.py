@@ -176,8 +176,13 @@ def add_role_to_config(cfg_path: str, role: str, device: dict, vjoy: int,
         text = fh.read()
     if re.search(r'^\s*role\s*=\s*"%s"\s*$' % re.escape(role), text, re.M | re.I):
         raise ValueError(f"role {role} already exists in hosas.toml")
-    if device.get("serial") and device["serial"] in text:
-        raise ValueError(f"serial {device['serial']} is already configured")
+    if device.get("serial"):
+        # the same serial on another model is another controller: some makers give every one "00000001"
+        from bindstudio.engine.hid_reader import VELOCITYONE
+        from hosas import config as hosas_config
+        same = (device["serial"], int(device["vid"]), int(device["pid"]))
+        if any((d.serial, d.vid or VELOCITYONE[0], d.pid or VELOCITYONE[1]) == same for d in hosas_config.load(cfg_path).devices):
+            raise ValueError(f"serial {device['serial']} is already configured")
     guid = guid or synthetic_guid(device["vid"], device["pid"], device.get("serial", ""))
     name = (device.get("nickname") or title_of(device) or "controller").replace('"', "'").replace("\\", "/")
     block = "\n".join([

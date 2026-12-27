@@ -268,6 +268,59 @@ class TestApp(unittest.TestCase):
         self.assertTrue(again.state()["layouts"]["RIGHT"]["auto"])
         self.assertEqual(again.device_map("RIGHT")["spots"], [spot])
 
+class TestNewUser(unittest.TestCase):
+    """Setup in a folder that has only what the installer brings."""
+
+    TWO = [(0x10F5, 0x7055, "A", "VelocityOne Flightstick"), (0x10F5, 0x7055, "B", "VelocityOne Flightstick")]
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        shutil.copytree(os.path.join(ROOT, "examples"), os.path.join(self.tmp, "examples"))
+        self.at = lambda *p: os.path.join(self.tmp, *p)
+        os.makedirs(self.at("layouts"))
+        shutil.copy(os.path.join(ROOT, "bindstudio", "layouts", "velocityone.json"), self.at("layouts"))
+        for name, value in {"ROOT": self.tmp, "LAYOUT_DIR": self.at("layouts"), "LAYOUT_PATH": self.at("layouts", "velocityone.json"), "PROFILES_DIR": self.at("profiles"),
+                            "DEFAULT_PROFILE": self.at("examples", "HOSAS-EliteDangerous.xml"), "DEFAULT_BINDS": self.at("examples", "HOSAS.3.0.binds"),
+                            "STARTER_DEVICES": self.at("examples", "devices.json")}.items():
+            patch = mock.patch.object(app, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def set_up(self, found, roles, game):
+        hid = FakeHid(*[(*f, SAID[{0x7055: "velocityone", 0xB10A: "t16000m", 0xB687: "twcs"}[f[1]]], []) for f in found])
+        with mock.patch.dict(sys.modules, {"hid": hid}):
+            api = app.Api()
+            rows = {d["serial"]: d["key"] for d in api.devices_scan()["devices"]}
+            for f, role in zip(found, roles):
+                self.assertTrue(api.device_add(rows[f[2]], role).get("ok"))
+            have = next((p for p in api.state()["profiles"] if p["game"] == game), None)
+            self.assertTrue((api.profile_select(have["name"]) if have else api.profile_new("Mine", game, True)).get("ok"))
+            self.assertTrue(api.layout_fit().get("ok"))
+        self.assertEqual({r.role for r in api._routes}, set(roles))
+        self.assertTrue(all(r.number == r.vnumber and r.vdevice == api._cfg.vjoy_for_role(r.role) for r in api._routes))
+        return api, sum(bool(r["functions"]) for r in api.bindings()["rows"])
+
+    def test_two_sticks_get_the_starter_layout(self):
+        api, bound = self.set_up(self.TWO, ["LEFT", "RIGHT"], "elite-dangerous")
+        self.assertGreater(bound, 30)
+        self.assertEqual((api._cfg.buttons_for(1), api._cfg.buttons_for(2), api._cfg.povs_for(1)), (32, 31, 1))
+        before = open(api._profile_path, encoding="utf-8").read()
+        api.layout_fit()                                                     # going through setup again changes nothing
+        self.assertEqual(open(api._profile_path, encoding="utf-8").read(), before)
+        self.assertTrue(api.profile_new("Empty", "elite-dangerous", False).get("ok"))
+        self.assertEqual(sum(bool(r["functions"]) for r in api.bindings()["rows"]), 0)
+
+    def test_one_stick(self):
+        self.assertGreater(self.set_up(self.TWO[:1], ["RIGHT"], "elite-dangerous")[1], 10)
+
+    def test_other_controllers_start_empty(self):
+        found = [(0x044F, 0xB10A, "s", "T.16000M"), (0x044F, 0xB687, "t", "TWCS Throttle")]
+        self.assertEqual(self.set_up(found, ["RIGHT", "THROTTLE"], "elite-dangerous")[1], 0)
+
+    def test_a_game_without_a_file(self):
+        self.set_up(self.TWO, ["LEFT", "RIGHT"], "star-citizen")
+
 
 if __name__ == "__main__":
     unittest.main()

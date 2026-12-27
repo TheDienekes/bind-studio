@@ -44,6 +44,30 @@ def _seed_data_dir(dest: str) -> None:
                 shutil.copy2(os.path.join(base, f), target)
 
 
+#: A new user's settings: no controllers yet, setup adds them. 32 buttons is
+#: what the installed vJoy gives each device, and all that Elite reads.
+FIRST_SETTINGS = '''# Bind Studio settings. The app writes this file; you can edit it too.
+
+[vjoy]
+device_id = 1
+axes = 8
+buttons = 32
+povs = 1
+
+[elite]
+button_limit = 32
+device_aliases = ["vJoy", "vJoy Device"]
+'''
+
+
+def _first_settings(path: str) -> None:
+    """A fresh install has no settings file, and naming a controller adds to it."""
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(FIRST_SETTINGS)
+
+
 def _find_root() -> str:
     r"""The data folder (hosas.toml, profiles/, bindstudio/layouts/).
     Running from source: the package's parent. Frozen into an exe (PyInstaller,
@@ -111,8 +135,10 @@ def layout_path_for(role: str) -> str:
 UI_PATH = os.path.join(HERE, "ui", "index.html")
 DEFAULT_PROFILE = os.path.join(ROOT, "examples", "HOSAS-EliteDangerous.xml")
 DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
+#: which id is which hand in DEFAULT_PROFILE
+STARTER_DEVICES = os.path.join(ROOT, "examples", "devices.json")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.1.2"
+APP_VERSION = "1.1.3"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -136,6 +162,7 @@ class Api:
     """
 
     def __init__(self, config_path: Optional[str] = None):
+        _first_settings(config_path or os.path.join(ROOT, "hosas.toml"))
         self._config_path = config_path
         self._cfg = load_config(config_path)
         self._layouts = {}
@@ -332,6 +359,58 @@ class Api:
             return st
         except Exception as exc:
             return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def layout_fit(self) -> dict:
+        """End of setup: make the layout belong to the controllers just named.
+
+        The starter layout was made on two VelocityOnes, so it knows them by
+        their ids and nobody else's. Untouched, it is rewritten once for the
+        controllers that are here: a VelocityOne in the left or right hand
+        takes over what that hand does, everything else starts empty, and every
+        control reaches its own virtual controller under its own number. After
+        that, or with any other layout, only a controller without a single
+        route is added. Nothing anyone set up is changed."""
+        try:
+            if self._profile is None or not self._cfg.devices:
+                return self.state()
+            import filecmp
+            roles = {d.role: d for d in self._cfg.devices}
+            starter = os.path.isfile(DEFAULT_PROFILE) and filecmp.cmp(DEFAULT_PROFILE, self._profile_path, shallow=False)
+            if starter:
+                self._adopt_starter(roles)
+            spec, template = self._spec()
+            if starter:
+                spec.vjoy_device_id = min(self._cfg.vjoy_ids())
+                spec.entries = [e for e in spec.entries if e.device in roles]
+                for e in spec.entries:
+                    dev = self._cfg.vjoy_for_role(e.device)
+                    e.device_id = 0 if dev == spec.vjoy_device_id else dev
+                    e.vjoy = e.input_id
+            have = set() if starter else {e.device for e in spec.entries}
+            added = [x for d in roles.values() if d.role not in have for x in self._fill_one_to_one(spec, d.role)]
+            if starter or added:
+                self._write(spec, template)
+            else:
+                self._load_routes(self._profile_path)      # the names may be new
+            return {**self.state(), "ok": True}
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def _adopt_starter(self, roles: dict) -> None:
+        """Put our ids where the starter layout has the ids it was made with."""
+        try:
+            with open(STARTER_DEVICES, "r", encoding="utf-8") as fh:
+                ids = json.load(fh)
+        except (OSError, ValueError):
+            return
+        with open(self._profile_path, "r", encoding="utf-8") as fh:
+            text = fh.read()
+        for role, guid in ids.items():
+            d = roles.get(role)
+            if d is not None and (d.vid or VELOCITYONE[0], d.pid or VELOCITYONE[1]) == VELOCITYONE:
+                text = re.sub(re.escape(guid), d.guid, text, flags=re.I)
+        with open(self._profile_path, "w", encoding="utf-8") as fh:
+            fh.write(text)
 
     def profile_clone(self, new_name: str) -> dict:
         try:
@@ -671,9 +750,11 @@ class Api:
         except Exception as exc:
             return {"error": f"{type(exc).__name__}: {exc}"}
 
-    def _fill_one_to_one(self, spec) -> list:
+    def _fill_one_to_one(self, spec, role: Optional[str] = None) -> list:
         added = []
         for d in self._cfg.devices:
+            if role and d.role != role:
+                continue
             dev = self._cfg.vjoy_for_role(d.role)
             added += editor.fill_one_to_one(spec, d.role, {"axes": d.axes, "buttons": d.buttons, "hats": d.hats},
                                             device=dev, limits=self._limits(dev), povs=self._cfg.povs_for(dev))
@@ -2030,6 +2111,59 @@ def self_check(out_path: Optional[str] = None) -> int:
     return 0 if report["ok"] else 1
 
 
+def setup_check(out_path: str) -> int:
+    """``BindStudio.exe --check-setup file``: do what a new user does in setup,
+    with the controllers that are plugged in, and write what happened. Needs an
+    empty data folder (start it with LOCALAPPDATA set to a new one): it never
+    runs on settings that name a controller. Drivers and games are only read."""
+    report: dict = {"root": ROOT, "ok": False, "steps": []}
+
+    def step(name: str, result, **facts) -> dict:
+        error = (result or {}).get("error")
+        report["steps"].append({"step": name, "error": error, **facts})
+        return result or {}
+
+    api = Api()
+    api._overlay.settings["on"] = False
+    try:
+        if api._cfg.devices:
+            raise RuntimeError("this folder is in use already; start with an empty one")
+        step("start", api.boot())
+        found = [d for d in step("look for controllers", api.devices_scan()).get("devices", []) if d["present"]]
+        words, taken = api.role_words()["classes"], set()
+        for d in found:
+            if "vjoy" in (d.get("product") or "").lower():
+                continue
+            role = next((w["id"] for w in words.get(d["klass"], []) if w["id"] not in taken), "DEVICE")
+            taken.add(role)
+            st = step(f"name {d['title']}", api.device_add(d["key"], role), role=role)
+            report["steps"][-1]["controls"] = {k: v for k, v in ((st.get("layouts") or {}).get(role) or {}).items() if k in ("axes", "buttons", "hats")}
+            report["steps"][-1]["connected"] = ((st.get("sticks") or {}).get(role) or {}).get("connected")
+        for game, info in GAMES.items():
+            have = next((p for p in api.state()["profiles"] if p["game"] == game), None)
+            step(f"game {info['label']}", api.profile_select(have["name"]) if have else api.profile_new(info["label"], game, True))
+            step("layout", api.layout_fit())
+            rows = step("bindings", api.bindings()).get("rows", [])
+            report["steps"][-1].update(controls=len(rows), bound=sum(bool(r.get("functions")) for r in rows),
+                                       routes={r: sum(x.role == r for x in api._routes) for r in sorted({x.role for x in api._routes})})
+        st = api.state()
+        report["virtual_controllers"] = [{k: d.get(k) for k in ("id", "mismatch", "twin")} for d in st.get("vjoy_devices") or []]
+        step("engine on", api.toggle(True))
+        time.sleep(2)
+        st = api.state()
+        report["engine"] = {"on": st.get("enabled"), "updates_a_second": st.get("fps"), "error": st.get("error"),
+                            "reports": {r: api._router.state[r].reports for r in api._router.state}}
+        api.toggle(False)
+        report["ok"] = bool(st.get("enabled")) and not any(x["error"] for x in report["steps"])
+    except Exception:
+        report["failed"] = traceback.format_exc()
+    finally:
+        api.shutdown()
+    with open(out_path, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=1, default=str)
+    return 0 if report["ok"] else 1
+
+
 def window_check(out_path: str) -> int:
     """``BindStudio.exe --check-window file``: open the app in a window nobody
     sees, walk to the overlay, the 3D page and the photo map, write what happened to ``file``
@@ -2091,6 +2225,8 @@ def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if "--check" in args:
         return self_check(args[args.index("--check") + 1] if len(args) > args.index("--check") + 1 else None)
+    if "--check-setup" in args:
+        return setup_check(args[args.index("--check-setup") + 1])
     if "--check-window" in args:
         return window_check(args[args.index("--check-window") + 1])
     studio = ("--studio" in args) or (getattr(sys, "frozen", False) and "--console" not in args)

@@ -114,6 +114,7 @@
     capture_start: async () => ({ ok: true }), capture_poll: async () => ({ found: M.moved.size ? { role: M.roles.find(r => M.moved.has(r.key)).id, kind: "button", number: 3 } : null }), capture_stop: async () => ({ ok: true }),
     profile_new: async (name, game, keep) => { const p = { name, game, deploy_to: game === "elite-dangerous" ? "C:\\Users\\you\\AppData\\Local\\Frontier Developments\\Elite Dangerous\\Options\\Bindings" : null, synced: false, stale: false }; M.profiles.push(p); M.active = p; if (!keep) M.functions = {}; return state(); },
     profile_select: async name => { M.active = M.profiles.find(p => p.name === name) || M.active; return state(); },
+    layout_fit: async () => state(),
     profile_clone: async name => { const p = { ...M.active, name, synced: false }; M.profiles.push(p); M.active = p; return state(); },
     profile_rename: async name => { M.active.name = name; return state(); },
     profile_delete: async () => { M.profiles = M.profiles.filter(p => p !== M.active); M.active = M.profiles[0] || null; return { ...state(), note: "moved to the archive" }; },

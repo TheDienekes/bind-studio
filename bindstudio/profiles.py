@@ -417,7 +417,7 @@ def _copy_binds_as(src: str, dst: str, preset: str, strip: bool = False) -> None
     if n == 0:
         raise ProfileError(f"{os.path.basename(src)} has no <Root PresetName=...>")
     if strip:
-        text = re.sub(r'<(Primary|Secondary|Binding)\s+Device="vJoy"\s+Key="[^"]*"\s*/>',
+        text = re.sub(r'<(Primary|Secondary|Binding)\s+Device="vJoy"(?:\s+\w+="[^"]*")*\s*/>',
                       lambda m: f'<{m.group(1)} Device="{{NoDevice}}" Key="" />', text)
     with open(dst, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)

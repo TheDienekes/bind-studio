@@ -27,6 +27,7 @@ if not exist assets\icon.ico echo (no assets\icon.ico yet - run: python tools\ma
   --version-file installer\version.txt ^
   --add-data "examples\HOSAS-EliteDangerous.xml;seed\examples" ^
   --add-data "examples\HOSAS.3.0.binds;seed\examples" ^
+  --add-data "examples\devices.json;seed\examples" ^
   --add-data "examples\FlightStick-Dual.binds;seed\examples" ^
   --add-data "bindstudio\layouts\velocityone.json;seed\bindstudio\layouts" ^
   --add-data "assets\icon.ico;assets" ^

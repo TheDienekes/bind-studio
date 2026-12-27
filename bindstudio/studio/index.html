@@ -887,6 +887,7 @@ $("s4-next").onclick = async () => {
   const existing = list.filter(p => p.game === A.game).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""))[0];
   if (existing && !(s.profile_info && s.profile_info.name === existing.name)) await call("profile_select", existing.name);
   if (!existing) { const label = ((s.games || []).find(g => g.id === A.game) || {}).label || "Layout"; const r = await call("profile_new", label, A.game, true); if (r && r.error) { note("err", esc(r.error)); return; } }
+  const fit = await call("layout_fit"); if (fit && fit.error) return;
   go(5);
 };
 
