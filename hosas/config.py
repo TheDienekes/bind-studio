@@ -426,6 +426,13 @@ def set_vjoy_per_stick(path: str, per_role: dict, povs_per_device: Optional[dict
             else:
                 lines += block
             changed += len(block)
+        else:                                  # the table is there: add only the devices it lacks
+            at = next(k for k, line in enumerate(lines) if line.strip() == f"[vjoy.{table}]") + 1
+            end = next((k for k in range(at, len(lines)) if lines[k].strip().startswith("[")), len(lines))
+            have = {line.split("=")[0].strip() for line in lines[at:end] if "=" in line and not line.strip().startswith("#")}
+            new = [f"{k} = {v}" for k, v in sorted(values.items()) if str(k) not in have]
+            lines[at:at] = new
+            changed += len(new)
     with open(path, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))
     return changed

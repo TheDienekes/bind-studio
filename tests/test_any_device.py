@@ -291,9 +291,9 @@ class TestNewUser(unittest.TestCase):
         hid = FakeHid(*[(*f, SAID[{0x7055: "velocityone", 0xB10A: "t16000m", 0xB687: "twcs"}[f[1]]], []) for f in found])
         with mock.patch.dict(sys.modules, {"hid": hid}):
             api = app.Api()
-            rows = {d["serial"]: d["key"] for d in api.devices_scan()["devices"]}
+            rows = {(d["pid"], d["serial"]): d["key"] for d in api.devices_scan()["devices"]}
             for f, role in zip(found, roles):
-                self.assertTrue(api.device_add(rows[f[2]], role).get("ok"))
+                self.assertTrue(api.device_add(rows[f[1], f[2]], role).get("ok"))
             have = next((p for p in api.state()["profiles"] if p["game"] == game), None)
             self.assertTrue((api.profile_select(have["name"]) if have else api.profile_new("Mine", game, True)).get("ok"))
             self.assertTrue(api.layout_fit().get("ok"))
@@ -317,6 +317,12 @@ class TestNewUser(unittest.TestCase):
     def test_other_controllers_start_empty(self):
         found = [(0x044F, 0xB10A, "s", "T.16000M"), (0x044F, 0xB687, "t", "TWCS Throttle")]
         self.assertEqual(self.set_up(found, ["RIGHT", "THROTTLE"], "elite-dangerous")[1], 0)
+
+    def test_every_virtual_controller_is_different(self):
+        found = self.TWO + [(0x044F, 0xB687, "00000001", "TWCS Throttle"), (0x044F, 0xB10A, "00000001", "T.16000M")]
+        api, _ = self.set_up(found, ["LEFT", "RIGHT", "THROTTLE", "DEVICE"], "elite-dangerous")
+        self.assertEqual([api._cfg.buttons_for(n) for n in (1, 2, 3, 4)], [32, 31, 30, 29])     # Elite merges twins
+        self.assertEqual(api._cfg.twins(), [])
 
     def test_a_game_without_a_file(self):
         self.set_up(self.TWO, ["LEFT", "RIGHT"], "star-citizen")

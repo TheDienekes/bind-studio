@@ -2131,14 +2131,15 @@ def setup_check(out_path: str) -> int:
         step("start", api.boot())
         found = [d for d in step("look for controllers", api.devices_scan()).get("devices", []) if d["present"]]
         words, taken = api.role_words()["classes"], set()
-        for d in found:
-            if "vjoy" in (d.get("product") or "").lower():
-                continue
+        # the check can't create virtual controllers, so it names as many as there are; gamepads last
+        found = [d for d in found if "vjoy" not in (d.get("product") or "").lower()]
+        ready = sum(VJoy(n).load().status() == "free" for n in range(1, 17))
+        report["found"], report["virtual_controllers_ready"] = [d["title"] for d in found], ready
+        for d in sorted(found, key=lambda d: d["klass"] == "pad")[:ready]:
             role = next((w["id"] for w in words.get(d["klass"], []) if w["id"] not in taken), "DEVICE")
             taken.add(role)
             st = step(f"name {d['title']}", api.device_add(d["key"], role), role=role)
             report["steps"][-1]["controls"] = {k: v for k, v in ((st.get("layouts") or {}).get(role) or {}).items() if k in ("axes", "buttons", "hats")}
-            report["steps"][-1]["connected"] = ((st.get("sticks") or {}).get(role) or {}).get("connected")
         for game, info in GAMES.items():
             have = next((p for p in api.state()["profiles"] if p["game"] == game), None)
             step(f"game {info['label']}", api.profile_select(have["name"]) if have else api.profile_new(info["label"], game, True))
@@ -2152,7 +2153,8 @@ def setup_check(out_path: str) -> int:
         time.sleep(2)
         st = api.state()
         report["engine"] = {"on": st.get("enabled"), "updates_a_second": st.get("fps"), "error": st.get("error"),
-                            "reports": {r: api._router.state[r].reports for r in api._router.state}}
+                            "connected": {r: s.connected for r, s in api._router.state.items()},
+                            "reports": {r: s.reports for r, s in api._router.state.items()}}
         api.toggle(False)
         report["ok"] = bool(st.get("enabled")) and not any(x["error"] for x in report["steps"])
     except Exception:
