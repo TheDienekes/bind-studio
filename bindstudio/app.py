@@ -364,13 +364,15 @@ class Api:
 
     def _name_old_games(self) -> None:
         """Before 1.2 every game without a binds file was "Other game", and it
-        showed Star Citizen's names whenever Star Citizen was installed. Those
-        layouts become Star Citizen's, so nothing they show changes."""
+        showed Star Citizen's names whenever Star Citizen was installed. The
+        layout in use becomes Star Citizen's, so nothing it shows changes. The
+        others may be for any game, so they wait for the person to say."""
+        active = self._store.active()
         for p in self._store.list():
             if p.game != OTHER or p.game_name is not None:
                 continue
             p.game_name, source = "", overlay_files.read_names(p.folder)["source"]
-            if source == "star-citizen" or source == "auto" and self._sc_file():
+            if source == "star-citizen" or source == "auto" and active and p.name == active.name and self._sc_file():
                 p.game = "star-citizen"
             p.save(touch=False)
 

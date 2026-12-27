@@ -136,6 +136,23 @@ class App(_NewUser):
         info = self.old_layout()
         self.assertEqual((info["game"], info["updated"]), ("star-citizen", "2026-01-02T03:04:05"))
 
+    def test_only_the_layout_in_use_is_guessed(self):
+        self.use(self.binds())
+        api, _ = self.set_up(self.TWO, ["RIGHT", "LEFT"], OTHER)
+        first = api.state()["profile_info"]["name"]
+        self.assertTrue(api.profile_new("BF6", "x", False).get("ok"))
+        api.profile_select(first)
+        for folder in (p.folder for p in api._store.list()):
+            path = os.path.join(folder, "profile.json")
+            with open(path, encoding="utf-8") as fh:
+                data = json.load(fh)
+            data.pop("game_name")
+            with open(path, "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+        labels = {p["name"]: p["game_label"] for p in app.Api().state()["profiles"]}
+        self.assertEqual(labels.pop("BF6"), "Another game")
+        self.assertEqual(labels[first], "Star Citizen")
+
     def test_an_old_layout_with_its_own_names_keeps_them(self):
         self.use(self.binds())
         self.assertEqual(self.old_layout("own")["game_label"], "Another game")
