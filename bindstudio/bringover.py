@@ -9,7 +9,7 @@ import time
 
 #: What a data folder holds, relative to it.
 ITEMS = ("hosas.toml", "profiles", os.path.join("bindstudio", "layouts"), os.path.join("bindstudio", "devices", "registry.json"),
-         "examples")
+         os.path.join("bindstudio", "devices", "maps"), "examples")
 
 
 def find_data(folder: str) -> str:

@@ -18,6 +18,8 @@ import time
 import uuid
 from typing import Dict, List, Optional
 
+from bindstudio import known
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REGISTRY_PATH = os.path.join(HERE, "devices", "registry.json")
 
@@ -60,6 +62,16 @@ def guess_class(product: str = "", manufacturer: str = "", usage: int = 0) -> st
         if any(w in text for w in words):
             return klass
     return _HID_USAGE_CLASS.get(int(usage or 0), "other")
+
+
+def class_of(vid: int, pid: int, product: str = "", manufacturer: str = "", usage: int = 0) -> str:
+    """The class from the list of known controllers, else a guess from the name."""
+    return known.lookup(vid, pid).get("klass") or guess_class(product, manufacturer, usage)
+
+
+def title_of(row: dict) -> str:
+    """The proper product name: "Thrustmaster TWCS Throttle", not "Controller"."""
+    return known.lookup(row.get("vid", 0), row.get("pid", 0)).get("name") or row.get("product", "")
 
 
 #: Plain-English role words per class, in the order the naming screen asks.
@@ -130,7 +142,8 @@ class Registry:
         for key, row in self.devices.items():
             out.append({**row, "key": key, "present": key in present,
                         "vidpid": f"{row['vid']:04X}:{row['pid']:04X}",
-                        "klass": guess_class(row.get("product", ""), row.get("manufacturer", ""), row.get("usage", 0)),
+                        "title": title_of(row),
+                        "klass": class_of(row["vid"], row["pid"], row.get("product", ""), row.get("manufacturer", ""), row.get("usage", 0)),
                         "guid": synthetic_guid(row["vid"], row["pid"], row.get("serial", ""))})
         out.sort(key=lambda r: (not r["present"], r.get("product", "").lower(), r.get("serial", "")))
         return out
@@ -166,7 +179,7 @@ def add_role_to_config(cfg_path: str, role: str, device: dict, vjoy: int,
     if device.get("serial") and device["serial"] in text:
         raise ValueError(f"serial {device['serial']} is already configured")
     guid = guid or synthetic_guid(device["vid"], device["pid"], device.get("serial", ""))
-    name = (device.get("nickname") or device.get("product") or "controller").replace('"', "'")
+    name = (device.get("nickname") or title_of(device) or "controller").replace('"', "'").replace("\\", "/")
     block = "\n".join([
         "",
         f"# Added from the app {_now()[:10]} — {device.get('manufacturer', '') or ''} {device.get('product', '')}".rstrip(),

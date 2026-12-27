@@ -33,14 +33,21 @@ class AxisSpec:
     #: (the usual HID convention for Y). Applied so that + always means the
     #: direction the calibration asked for first.
     invert: bool = False
+    #: Axes that do not fill whole bytes (10 bits on a Saitek X52): where the
+    #: value starts inside the first byte, and how many bits it has. 0 = whole bytes.
+    shift: int = 0
+    bits: int = 0
 
     @property
     def modulus(self) -> int:
-        return 1 << (8 * self.size)
+        return 1 << (self.bits or 8 * self.size)
 
     def raw(self, report: bytes) -> int:
-        return int.from_bytes(report[self.offset:self.offset + self.size], "little",
-                              signed=self.signed)
+        word = report[self.offset:self.offset + self.size]
+        if not self.bits:
+            return int.from_bytes(word, "little", signed=self.signed)
+        v = (int.from_bytes(word, "little") >> self.shift) & ((1 << self.bits) - 1)
+        return v - (1 << self.bits) if self.signed and v >> (self.bits - 1) else v
 
     def value(self, report: bytes) -> float:
         """-1.0 .. 1.0 across the learned range (endless: across one turn)."""
@@ -132,7 +139,8 @@ class ReportLayout:
         return {
             "name": self.name,
             "report_len": self.report_len,
-            "axes": {str(k): asdict(v) for k, v in self.axes.items()},
+            "axes": {str(k): {a: b for a, b in asdict(v).items() if b or a not in ("shift", "bits")}
+                     for k, v in self.axes.items()},
             "buttons": {str(k): asdict(v) for k, v in self.buttons.items()},
             "hats": {str(k): {**asdict(v), "values": {str(a): b for a, b in v.values.items()}}
                      for k, v in self.hats.items()},

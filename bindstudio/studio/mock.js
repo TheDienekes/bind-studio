@@ -18,6 +18,7 @@
     profiles: [],
     active: null,
     moved: new Set(),
+    maps: {},                 // role -> {rev, spots, photo}
     t: 0,
     functions: {},            // function -> [role, kind, number, dir, half]
   };
@@ -147,6 +148,20 @@
     overlay_source: async s => { M.ov.names.chosen = s; M.ov.names.source = s === "auto" ? "star-citizen" : s; return ov(); },
     overlay_pick_file: async () => ov(),
     bring_over: async () => ({ ok: true, layouts: 3, restarts: true }),
+    device_map: async role => {
+      const m = M.maps[role] || { rev: 0, spots: [] }, r = M.roles.find(x => x.id === role), twin = M.roles.find(x => x.id !== role && (M.maps[x.id] || {}).rev);
+      return { role, rev: m.rev, spots: JSON.parse(JSON.stringify(m.spots)), word: r.word, name: r.name, klass: "stick", axes: [1, 2, 3, 4, 5, 6, 7, 8], buttons: Array.from({ length: 24 }, (_, i) => i + 1), hats: [1],
+        labels: state().labels[role], twin: twin ? { role: twin.id, word: twin.word } : null };
+    },
+    device_photo: async role => ({ photo: (M.maps[role] || {}).photo || null }),
+    device_map_save: async (role, spots, photo) => {
+      const m = M.maps[role] = M.maps[role] || { rev: 0, spots: [], photo: null }; m.spots = JSON.parse(JSON.stringify(spots)); m.rev++;
+      if (photo) { m.photo = photo;  }
+      return api.device_map(role);
+    },
+    device_map_remove: async role => { delete M.maps[role]; return api.device_map(role); },
+    device_map_copy: async (role, from) => { M.maps[role] = JSON.parse(JSON.stringify(M.maps[from])); return api.device_map(role); },
+    device_map_export: async () => ({ ok: true, path: "C:\\...\\VelocityOne Flightstick.bindstudio-device" }), device_map_import: async () => ({ ok: false }),
     save_picture: async d => ({ ok: d.startsWith("data:image/png"), path: "C:\\...\\my-sticks.png" }),
     reconnect: async () => state(), toggle: async on => { M.enabled = !!on; return state(); }, shutdown: async () => ({}),
   };

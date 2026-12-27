@@ -17,7 +17,18 @@ pip install pywebview hidapi
 python -m bindstudio
 ```
 
-First run, once: **Calibrate** (a couple of minutes — move each axis, push
+Most controllers describe themselves over USB, and the app reads that when it
+sees one for the first time (`bindstudio/engine/descriptor.py`), so they work
+without any teaching, with the same button numbers Windows shows. Names come
+from `bindstudio/known.json`. A layout you taught always wins over this.
+
+**Photo maps** live in `bindstudio/devices/maps/<ROLE>/`: `photo.jpg` and
+`map.json`. A mark remembers the place of the control in the raw report, not
+its number, so teaching a new order doesn't break the map. A shared
+`.bindstudio-device` file is a zip with both, plus the layout and the names. It
+has no serial number in it, and the photo's location data is removed.
+
+To teach a controller yourself: **Calibrate** (a couple of minutes — move each axis, push
 the hat four ways, tap the buttons). That teaches the app where every control
 lives in the stick's raw report and saves it to
 `bindstudio/layouts/velocityone.json`. Both sticks are the same model, so one

@@ -163,6 +163,33 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   await click(doc.querySelectorAll("#ov-fit .ovc")[0]); $("namer-rows").querySelector("input").value = "Pew pew"; $("namer").close("ok"); await sleep(300);
   check(/Pew pew/.test(text(doc.querySelectorAll("#ov-fit .ovc")[0])), "a name typed by hand shows");
 
+  console.log("photo map");
+  const PIC = "data:image/jpeg;base64,/9j/2wBD";
+  window.Image = class { set src(v) { this.naturalWidth = 1000; this.naturalHeight = 750; setTimeout(() => this.onload && this.onload(), 0); } };
+  await click(doc.querySelector('.navbtn[data-view="photo"]')); await sleep(300);
+  check(viewOn() === "v-photo" && /Add a photo of your/.test(text($("ph-stage"))), "asks for a photo first");
+  await window.pywebview.api.device_map_save("LEFT", [], PIC); await click(doc.querySelector('.navbtn[data-view="photo"]')); await sleep(300);
+  check(!!$("ph-stage").querySelector("image") && /Mark buttons/.test(text($("ph-edit"))), "the photo shows");
+  await click("ph-edit"); await sleep(300);
+  check(/Press a button on your/.test(text($("ph-ask"))), "marking asks for a button");
+  await wiggle("wiggle B", 2500);
+  check(/Now click it in the photo/.test(text($("ph-ask"))), "a press is noticed: " + text($("ph-ask")));
+  const tap = async (x, y) => { const box = $("ph-stage").querySelector("svg").getAttribute("viewBox").split(" ").slice(2); for (const t of ["pointerdown", "pointerup"]) { const e = new window.MouseEvent(t, { clientX: x * box[0], clientY: y * box[1], bubbles: true }); $("ph-stage")["on" + t](e); } await sleep(150); };
+  await tap(.2, .4);
+  const pickOne = async v => { $("ph-pick").value = v; $("ph-pick").dispatchEvent(new window.Event("change")); await sleep(50); };
+  await pickOne("hat.1"); await tap(.7, .26);
+  let map = await window.pywebview.api.device_map("LEFT");
+  check(map.spots.length === 2 && Math.abs(map.spots[0].x - .2) < .001 && Math.abs(map.spots[0].y - .4) < .001, "two marks, where they were clicked");
+  await pickOne("button.16"); await tap(.703, .263); map = await window.pywebview.api.device_map("LEFT");
+  check(map.spots.length === 2 && map.spots[1].controls.length === 2, "clicking an existing mark adds to it");
+  await click("ph-undo"); map = await window.pywebview.api.device_map("LEFT"); check(map.spots[1].controls.length === 1, "undo");
+  await tap(.7, .26); check($("ph-spot").open, "clicking a mark opens it"); $("ph-spot-name").value = "Big hat"; $("ph-spot").close("ok"); await sleep(150);
+  map = await window.pywebview.api.device_map("LEFT"); check(map.spots[1].name === "Big hat", "and renames it");
+  await click("ph-edit"); check(/Noise/.test(text($("ph-stage"))), "live view shows what the hat does in the game");
+  await click(doc.querySelector('#ph-names [data-n="parts"]')); check(/hat up/.test(text($("ph-stage"))), "or what the parts are called");
+  await click(doc.querySelectorAll("#ph-who .tab")[1]); await sleep(300); check(!!$("ph-twin"), "the other stick can use the same photo");
+  await click("ph-twin"); await sleep(300); check(!!$("ph-stage").querySelector("image"), "and does");
+
   console.log("3D view");
   await click(doc.querySelector('.navbtn[data-view="three"]')); await sleep(300);
   check(viewOn() === "v-three" && /can't show 3D/.test(text($("three-msg"))), "no graphics here, so it says so instead of breaking");

@@ -19,6 +19,8 @@ if not exist assets\icon.ico echo (no assets\icon.ico yet - run: python tools\ma
   --add-data "bindstudio\ui;bindstudio\ui" ^
   --add-data "bindstudio\studio\index.html;bindstudio\studio" ^
   --add-data "bindstudio\studio\viewer3d.js;bindstudio\studio" ^
+  --add-data "bindstudio\studio\photo.js;bindstudio\studio" ^
+  --add-data "bindstudio\known.json;bindstudio" ^
   --add-data "bindstudio\studio\fonts;bindstudio\studio\fonts" ^
   --add-data "overlay\bin\BindStudioOverlay.exe;." ^
   --add-data "overlay\bin\fonts;fonts" ^

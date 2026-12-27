@@ -17,6 +17,8 @@ body = re.search(r"<body>(.*?)</body>", src, re.S).group(1)
 head = re.sub(r"<meta[^>]*>|<title>.*?</title>", "", head, flags=re.S)
 head = head.replace("url(fonts/", "url(file://" + os.path.join(ROOT, "bindstudio", "studio", "fonts").replace(os.sep, "/") + "/")
 body = body.replace('<script src="viewer3d.js"></script>', "<script>" + viewer.replace("</script", "<\\/script") + "</script>")
+photo = open(os.path.join(ROOT, "bindstudio", "studio", "photo.js"), encoding="utf-8").read()
+body = body.replace('<script src="photo.js"></script>', "<script>" + photo + "</script>")
 out = sys.argv[1]
 full = "--full" in sys.argv
 page = ("<title>BindStudio preview</title>\n" + head.strip() + "\n<script>window.OVERLAY_FIXTURE = " + fixture + ";</script>\n<script>" + mock + "</script>\n" + body)

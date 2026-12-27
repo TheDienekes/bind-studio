@@ -258,9 +258,21 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 .threebar { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; margin-bottom:12px; } .threebar h1 { margin:0 auto 0 0; } .threebar .g { display:flex; gap:6px; flex-wrap:wrap; }
 #three-stage { position:relative; flex:1; min-height:0; border-radius:var(--r-card); overflow:hidden; background:#1b111f; cursor:grab; touch-action:none; } #three-stage:active { cursor:grabbing; }
 #three-msg { position:absolute; inset:0; display:grid; place-items:center; color:#c3abbc; text-align:center; padding:24px; }
+/* ---------- photo page ---------- */
+#v-photo.on { display:flex; flex-direction:column; max-width:none; height:calc(100vh - 88px); min-height:520px; }
+#ph-stage { position:relative; flex:1; min-height:0; border-radius:var(--r-card); overflow:hidden; background:#1b111f; display:grid; place-items:center; } #ph-stage svg { width:100%; height:100%; display:block; position:absolute; inset:0; }
+#ph-stage.editing { cursor:crosshair; touch-action:none; }
+#ph-stage.empty { background:var(--surface); border:2px dashed var(--border); align-content:center; justify-items:center; text-align:center; padding:24px; } #ph-stage.over { border-color:var(--blue); box-shadow:0 0 0 3px var(--ring); }
+#ph-stage.empty p { max-width:56ch; color:var(--body); margin:4px 0; } #ph-stage.empty .actions { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:16px 0 8px; }
+#ph-tools { display:flex; gap:8px; align-items:center; } #ph-names { display:flex; gap:6px; }
+#ph-bar { display:flex; align-items:center; gap:12px; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-card); padding:12px 16px; margin-bottom:12px; } #ph-bar > div:first-child { flex:1; min-width:0; }
+#ph-ask { font-size:18px; } #ph-ask.got { color:var(--blue); } #ph-count { color:var(--body); font-size:13px; min-height:20px; } #ph-pick { max-width:190px; }
+#ph-more-box { position:relative; } #ph-more-box summary { list-style:none; } #ph-more-box summary::-webkit-details-marker { display:none; }
+#ph-more { position:absolute; right:0; top:calc(100% + 6px); z-index:5; display:flex; flex-direction:column; min-width:230px; padding:6px; background:var(--paper); border:1px solid var(--border); border-radius:var(--r-card); box-shadow:0 12px 40px rgba(0,0,0,.3); }
+#ph-more button { text-align:left; font:600 14px var(--f-body); color:var(--ink); background:none; border:0; border-radius:var(--r-btn); padding:9px 10px; cursor:pointer; } #ph-more button:hover, #ph-more button:focus-visible { background:var(--surface-2); outline:none; }
 /* ---------- renaming a control ---------- */
-#namer { border:1px solid var(--border); border-radius:var(--r-card); background:var(--paper); color:var(--ink); padding:24px; width:420px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,.4); } #namer::backdrop { background:rgba(18,10,20,.55); }
-#namer h2 { margin-bottom:4px; } #namer input[type=text] { width:100%; margin-top:4px; } #namer label { display:block; margin-top:14px; font-size:14px; font-weight:600; }
+.dlg { border:1px solid var(--border); border-radius:var(--r-card); background:var(--paper); color:var(--ink); padding:24px; width:420px; max-width:92vw; box-shadow:0 20px 60px rgba(0,0,0,.4); } .dlg::backdrop { background:rgba(18,10,20,.55); }
+.dlg h2 { margin-bottom:4px; } .dlg input[type=text] { width:100%; margin-top:4px; } .dlg label { display:block; margin-top:14px; font-size:14px; font-weight:600; }
 @media (max-width:1180px) { .shell.wide .stage { padding:24px; } }
 .shell.wide { grid-template-columns:232px 1fr; } .shell.wide .inspector { display:none; }
 </style>
@@ -279,6 +291,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
     <button class="navbtn" data-view="game">Game <span class="dot" id="dot-game"></span></button>
     <button class="navbtn" data-view="layout">Layout <span class="dot" id="dot-layout"></span></button>
     <button class="navbtn" data-view="overlay">Overlay <span class="dot" id="dot-overlay"></span></button>
+    <button class="navbtn" data-view="photo">Photo map</button>
     <button class="navbtn" data-view="three">3D view</button>
     <button class="navbtn" data-view="details">Details</button>
     <div class="grow"></div>
@@ -399,6 +412,24 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
       </div>
     </section>
 
+    <!-- PHOTO MAP -->
+    <section class="view" id="v-photo">
+      <div class="threebar"><h1>Photo map</h1><div class="g" id="ph-who"></div>
+        <div id="ph-tools"><div id="ph-names"><button class="tab" data-n="game">In the game</button><button class="tab" data-n="parts">Buttons</button></div>
+          <button class="btn small" id="ph-edit">Mark buttons</button>
+          <details id="ph-more-box"><summary class="btn small">More</summary><div id="ph-more">
+            <button data-do="angle">Add another angle</button><button data-do="turn">Turn the photo</button><button data-do="change">Change the photo</button>
+            <button data-do="save">Save as a picture</button><button data-do="share">Share this map</button><button data-do="import">Open a shared map</button><button data-do="remove">Remove</button></div></details></div></div>
+      <div id="ph-bar"><div><div id="ph-ask" role="status"></div><div id="ph-count"></div></div><select id="ph-pick" aria-label="Pick a control from a list"></select><button class="btn small" id="ph-undo">Undo</button><button class="btn small" id="ph-crop">Crop…</button><button class="btn small hidden" id="ph-crop-no">Cancel</button></div>
+      <div id="ph-stage" class="empty"></div>
+      <p class="hint" id="ph-hint"></p>
+      <input type="file" id="ph-file" accept="image/*" hidden>
+    </section>
+    <dialog id="ph-spot" class="dlg"><form method="dialog"><h2>This part</h2><label>Name<input type="text" id="ph-spot-name" maxlength="60"></label><div id="ph-spot-list" style="margin-top:12px"></div>
+      <div class="actions"><button class="btn primary" value="ok">Save</button><button class="btn" value="no" formnovalidate>Cancel</button><button class="link" id="ph-spot-gone" type="button" style="margin-left:auto">Remove the mark</button></div></form></dialog>
+    <dialog id="ph-remove" class="dlg"><form method="dialog"><h2>Remove this photo and its marks?</h2><div class="hint">Your layout and button names stay.</div>
+      <div class="actions"><button class="btn primary" value="yes">Remove</button><button class="btn" value="no">Keep it</button></div></form></dialog>
+
     <!-- 3D VIEW -->
     <section class="view" id="v-three">
       <div class="threebar"><h1>3D view</h1><div class="g" id="three-who"></div><div class="g" id="three-angle"></div>
@@ -407,7 +438,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
       <p class="hint">Drag to spin, scroll to zoom, right-drag to move. The model follows your real sticks. Click a part to change its name.</p>
     </section>
 
-    <dialog id="namer"><form method="dialog"><h2 id="namer-h"></h2><div class="hint" id="namer-sub"></div><div id="namer-rows"></div>
+    <dialog id="namer" class="dlg"><form method="dialog"><h2 id="namer-h"></h2><div class="hint" id="namer-sub"></div><div id="namer-rows"></div>
       <div class="actions"><button class="btn primary" value="ok">Save</button><button class="btn" value="no" formnovalidate>Cancel</button><button class="link" id="namer-reset" type="button" style="margin-left:auto">Use the game's name</button></div></form></dialog>
 
     <!-- DETAILS -->
@@ -486,7 +517,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
 
   <section class="screen" data-step="3">
     <h1>Show me the controls.</h1>
-    <p class="lead">Follow the prompts. About a minute per device. If we already know a device, this is one tap.</p>
+    <p class="lead">Most controllers tell us what they have, so there is nothing to do here. If yours has to be taught, follow the prompts. It takes about a minute.</p>
     <div id="s3-list"></div>
     <div class="actions">
       <button class="btn primary" id="s3-next" disabled>Continue</button>
@@ -627,7 +658,7 @@ async function poll() {
     try { A.S = await a.state(); render(); } catch (e) {}
     busy = false;
   }
-  const fast = A.view === "overlay" || A.view === "three" || A.mode === "setup" && A.step === 3 || A.view === "devices" && A.devRole || A.sel || A.view === "details";
+  const fast = A.view === "overlay" || A.view === "photo" || A.view === "three" || A.mode === "setup" && A.step === 3 || A.view === "devices" && A.devRole || A.sel || A.view === "details";
   setTimeout(poll, paused ? 120 : (fast ? 40 : 250));
 }
 
@@ -649,8 +680,9 @@ function nav(view) {
   if (view === "layout") renderEditor();
   if (view === "details") refreshHidHide();
   if (view === "home") renderHome();
-  $("shell").classList.toggle("wide", view === "overlay" || view === "three");
-  if (view === "overlay" || view === "three") refreshOverlay();
+  $("shell").classList.toggle("wide", view === "overlay" || view === "three" || view === "photo");
+  if (view === "overlay" || view === "three" || view === "photo") refreshOverlay();
+  if (view === "photo") Photo.enter();
   if (A.three) A.three.run(view === "three");
 }
 document.querySelectorAll(".navbtn").forEach(b => b.onclick = () => nav(b.dataset.view));
@@ -688,7 +720,7 @@ function devRow(d, extra, clickable) {
   const nick = d.nickname ? `${esc(d.nickname)} · ` : "";
   return `<div class="dev ${extra || ""}" data-key="${esc(d.key)}" data-role="${esc(d.role || "")}" style="${clickable ? "" : "cursor:default"}">
     <div class="ico">${ICONS[d.klass] || ICONS.other}</div>
-    <div><div class="nm">${nick}${esc(d.product || CLASS_WORD[d.klass] || "Controller")}</div>
+    <div><div class="nm">${nick}${esc(d.title || d.product || CLASS_WORD[d.klass] || "Controller")}</div>
          <div class="sub">${esc(CLASS_WORD[d.klass] || "Controller")}${word ? ` · <b>${esc(word)}</b>` : ""}${d.present ? "" : " · not plugged in"}</div></div>
     <span class="live" title="lights when it moves"></span></div>`;
 }
@@ -716,7 +748,7 @@ function renderNewDevice() {
   if (!cand) { el.classList.add("hidden"); return; }
   el.classList.remove("hidden");
   el.innerHTML = `<div class="ico">${ICONS[cand.klass] || ICONS.other}</div>
-    <div style="flex:1"><div style="font-weight:600">New controller: ${esc(cand.product || CLASS_WORD[cand.klass] || "Controller")}</div><div class="mono lc">Give it a job and teach it — about two minutes.</div></div>
+    <div style="flex:1"><div style="font-weight:600">New controller: ${esc(cand.title || cand.product || CLASS_WORD[cand.klass] || "Controller")}</div><div class="mono lc">Give it a job and it's ready to use.</div></div>
     <button class="btn primary" id="newdev-go">Set it up</button><button class="btn" id="newdev-later">Later</button>`;
   $("newdev-go").onclick = () => { showMode("setup"); go(2); };
   $("newdev-later").onclick = () => { A.dismissedNew.add(cand.key); renderNewDevice(); };
@@ -773,7 +805,7 @@ function renderS2() {
   }
   const rw = nextRoleFor(cur.klass);
   $("s2-h").innerHTML = ASK[rw.id] || `Which one is your <b>${esc(rw.word)}</b>?`;
-  $("s2-lead").innerHTML = A.s2.picked ? `Got it — <b>${esc((A.devs.find(d => d.key === A.s2.picked) || {}).product || "")}</b>. Press <b>That's it</b>, or move a different one.` : "Wiggle it. The one that moves lights up.";
+  $("s2-lead").innerHTML = A.s2.picked ? `Got it — <b>${esc((A.devs.find(d => d.key === A.s2.picked) || {}).title || "")}</b>. Press <b>That's it</b>, or move a different one.` : "Wiggle it. The one that moves lights up.";
   $("s2-q").innerHTML = `This will be your <b>${esc(rw.word)}</b>.`;
   $("s2-yes").disabled = !A.s2.picked;
   $("s2-next").disabled = !A.devs.some(d => d.role);
@@ -784,7 +816,7 @@ async function nameCurrent(roleText) {
   const rw = nextRoleFor(cur.klass);
   const r = await call("device_add", key, roleText || rw.id);
   if (r && r.error) { note("err", esc(r.error)); return; }
-  receipt(`${cur.product || "controller"} is now your ${roleText || rw.word}`);
+  receipt(`${cur.title || cur.product || "controller"} is now your ${roleText || rw.word}`);
   await enterS2();
 }
 $("s2-yes").onclick = () => nameCurrent(null);
@@ -819,8 +851,8 @@ function renderS3() {
           <div class="mono lc" id="s3-log" style="white-space:pre-line"></div></div>`
         : `<div class="status"><div class="row">
           <span class="tick ${learned ? "ok" : ""}">${learned ? "✓" : ""}</span>
-          <span style="flex:1">${learned ? `Taught${lay.own ? "" : " (borrowed from a matching device)"} — ${lay.axes} axes, ${lay.buttons} buttons, ${lay.hats} hat${lay.hats === 1 ? "" : "s"}.` : connected ? "Not taught yet." : "Not plugged in."}</span>
-          <button class="btn ${learned ? "" : "primary"} small" ${connected && !cal ? "" : "disabled"} onclick="call('calibrate_start','${esc(role)}')">${learned ? "Redo" : "Teach"}</button></div></div>`;
+          <span style="flex:1">${learned && lay.auto ? `Ready. It told us it has ${lay.buttons} buttons, ${lay.axes} axes and ${lay.hats} hat${lay.hats === 1 ? "" : "s"}. Teach it only if you want your own button order.` : learned ? `Taught${lay.own ? "" : " (borrowed from a matching device)"} — ${lay.axes} axes, ${lay.buttons} buttons, ${lay.hats} hat${lay.hats === 1 ? "" : "s"}.` : connected ? "Not taught yet." : "Not plugged in."}</span>
+          <button class="btn ${learned ? "" : "primary"} small" ${connected && !cal ? "" : "disabled"} onclick="call('calibrate_start','${esc(role)}')">${learned ? lay.auto ? "Teach anyway" : "Redo" : "Teach"}</button></div></div>`;
       return `<div class="card" style="margin-bottom:12px"><div class="eyebrow">${esc(CLASS_WORD[cap.klass] || "Controller")} · ${esc(cap.name || "")}</div><h3>${esc(cap.word || role)}</h3>${body}</div>`;
     }).join("") || `<div class="card">No devices named yet — go Back.</div>`;
     $("s3-next").disabled = !roles.length || !roles.every(r => ((s.layouts || {})[r] || {}).axes > 0) || !!cal;
@@ -963,8 +995,8 @@ function deviceLines(s) {
     const cap = s.caps[r] || {}; const st = s.sticks[r]; const lay = s.layouts[r] || {};
     const name = `<b>${esc(cap.word || r)}</b> · ${esc(cap.name || "")}`;
     const status = !(st && st.connected) ? `not plugged in${s.stick_errors && s.stick_errors[r] ? " (or hidden from this app)" : ""}`
-                 : !(lay.axes > 0) ? "not taught yet" : `taught${lay.own ? "" : " (borrowed layout)"} · live`;
-    lines.push([status.startsWith("taught") ? "ok" : "bad", `${name} — ${status}.`, r, status]);
+                 : !(lay.axes > 0) ? "not taught yet" : `${lay.auto ? "ready" : `taught${lay.own ? "" : " (borrowed layout)"}`} · live`;
+    lines.push([/^(taught|ready)/.test(status) ? "ok" : "bad", `${name} — ${status}.`, r, status]);
   }
   return lines;
 }
@@ -1062,12 +1094,13 @@ function renderDevicePage() {
   if (sig !== pageSig) {
     pageSig = sig;
     $("dp-actions").innerHTML = `<button class="btn small ${learned ? "" : "primary"}" ${connected && !s.calibration ? "" : "disabled"} onclick="showMode('setup'); go(3)">${learned ? "Teach again" : "Teach"}</button>
+      <button class="btn small" onclick="Photo.openFor('${esc(role)}')">Photo map</button>
       <button class="btn small" onclick="call('reconnect')">Look again</button>
-      <span class="mono lc" style="align-self:center">${connected ? "connected" : "not plugged in (or hidden from this app)"} · ${learned ? `taught${lay.own ? "" : " (borrowed layout)"}` : "not taught yet"}</span>`;
+      <span class="mono lc" style="align-self:center">${connected ? "connected" : "not plugged in (or hidden from this app)"} · ${learned && lay.auto ? "buttons read from the device" : learned ? `taught${lay.own ? "" : " (borrowed layout)"}` : "not taught yet"}</span>`;
     const nAx = cap.axes || 8, nBt = cap.buttons || 24, nHat = cap.hats || 1;
     page.ax = {}; page.bt = {}; page.hat = null;
     let html = `<div><div class="group"><h4>Axes</h4>`;
-    for (let i = 1; i <= nAx; i++) html += `<div class="ctl unknown" data-kind="axis" data-n="${i}"><span class="nm">${esc(labels["axis." + i] || AXIS_DEFAULT[i] || "Axis " + i)}</span><span class="meter"><i></i></span><span class="val">—</span></div>`;
+    for (const i of lay.auto && lay.axis_numbers || Array.from({ length: nAx }, (_, i) => i + 1)) html += `<div class="ctl unknown" data-kind="axis" data-n="${i}"><span class="nm">${esc(labels["axis." + i] || AXIS_DEFAULT[i] || "Axis " + i)}</span><span class="meter"><i></i></span><span class="val">—</span></div>`;
     html += `</div>${nHat ? `<div class="group"><h4>Hat</h4><div class="hatrow" data-kind="hat" data-n="1"><div class="hat">${Array.from({ length: 8 }, (_, d) => `<span class="seg" style="transform:rotate(${d * 45}deg)"></span>`).join("")}</div><span class="mono lc">${esc(labels["hat.1"] || "hat")}</span></div></div>` : ""}</div>`;
     html += `<div><div class="group"><h4>Buttons</h4><div class="btngrid">`;
     for (let i = 1; i <= nBt; i++) html += `<div class="b unknown" data-kind="button" data-n="${i}" title="${esc(labels["button." + i] || "Button " + i)}">${i}</div>`;
@@ -1476,7 +1509,7 @@ let threeSig = "";
 function renderThree() {
   const o = A.ov; if (!o) return;
   const mine = o.all.panels.filter(p => p.velocityone), msg = $("three-msg");
-  if (!mine.length) { if (msg) msg.textContent = "There is a 3D model for the Turtle Beach VelocityOne Flightstick so far. Your controllers work everywhere else in Bind Studio."; return; }
+  if (!mine.length) { if (msg) msg.innerHTML = `<div>There is a 3D model for the Turtle Beach VelocityOne Flightstick so far.<br>For any other controller, use a photo of it. <button class="link" onclick="nav('photo')">Open the photo map</button></div>`; return; }
   if (!A.three) {
     try {
       A.three = BindStudio3D.mount($("three-stage"), { onPick: (role, spot) => {
@@ -1515,6 +1548,7 @@ function render() {
   if (A.sel) renderInspector();
   if (A.view === "overlay") { if (A.ovEngine !== s.enabled) { A.ovEngine = s.enabled; renderOverlay(); } lightOverlay(); }
   if (A.view === "three" && A.three) A.three.live(s.sticks);
+  if (A.view === "photo") Photo.tick();
   const multi = (s.vjoy_devices || []).length > 1;
   $("vj-split").classList.toggle("hidden", multi); $("vj-align").classList.toggle("hidden", !multi); $("vj-swap").classList.toggle("hidden", !multi);
   $("d-vjoy-meta").textContent = s.vjoy_error ? "driver not loaded" : `${(s.vjoy_devices || []).length} device${(s.vjoy_devices || []).length === 1 ? "" : "s"}`;
@@ -1544,5 +1578,6 @@ window.addEventListener("pywebviewready", async () => {
 });
 setTimeout(() => { if (!api()) note("warn", "The app's engine hasn't connected. Close this window and start Bind Studio with <b>start-studio.cmd</b>.", true); }, 4000);
 </script>
+<script src="photo.js"></script>
 </body>
 </html>

@@ -10,7 +10,11 @@ from __future__ import annotations
 from typing import Optional
 
 VELOCITYONE = (0x10F5, 0x7055)
-REPORT_LEN = 64
+REPORT_LEN = 256
+
+
+#: HID usages that mean "game controller": joystick, gamepad, multi-axis.
+GAME_USAGES = (4, 5, 8)
 
 
 class HidError(Exception):
@@ -30,7 +34,7 @@ def enumerate_sticks(vid: int = VELOCITYONE[0], pid: int = VELOCITYONE[1]):
     hid = _hid()
     out = []
     for info in hid.enumerate(vid, pid):
-        if info.get("usage_page") != 1 or info.get("usage") not in (4, 5):
+        if info.get("usage_page") != 1 or info.get("usage") not in GAME_USAGES:
             continue
         out.append({
             "serial": (info.get("serial_number") or "").strip(),
@@ -39,9 +43,6 @@ def enumerate_sticks(vid: int = VELOCITYONE[0], pid: int = VELOCITYONE[1]):
         })
     return out
 
-
-#: HID usages that mean "game controller": joystick, gamepad, multi-axis.
-GAME_USAGES = (4, 5, 8)
 
 #: Virtual devices we create ourselves (vJoy) - never a "new controller" to set up.
 VIRTUAL_VIDPIDS = {(0x1234, 0xBEAD)}
@@ -89,17 +90,48 @@ class Stick:
         self._dev = None
         self._last: Optional[bytes] = None
         self.reports = 0
+        #: what the controller says about itself (engine/descriptor.py), b"" = it won't say
+        self.descriptor = b""
+        self._report_id: Optional[int] = None      # the report its controls are in; None = take them all
+        self._pad = False                          # it sends no report ids, so put a 0 in front
+
+    def _ask(self) -> None:
+        """Read the descriptor. Two things depend on it: byte 0 is always the
+        report id, also for controllers that send none; and reports of another
+        kind (battery, vendor data) are not mistaken for the controls."""
+        from bindstudio.engine.descriptor import main_report, parse
+        try:
+            self.descriptor = bytes(self._dev.get_report_descriptor())
+            fields, numbered = parse(self.descriptor)
+        except Exception:                          # an old hidapi, or a device that refuses
+            return
+        if fields:
+            self._pad = not numbered
+            self._report_id = main_report(fields) if numbered else None
+
+    def _keep(self, data) -> None:
+        report = bytes(data)
+        if self._pad:
+            report = b"\0" + report
+        elif self._report_id is not None and report[0] != self._report_id:
+            return
+        self._last = report
+        self.reports += 1
 
     def open(self):
         hid = _hid()
         match = [s for s in enumerate_sticks(self.vid, self.pid) if s["serial"] == self.serial]
         if not match:
-            raise HidError(f"no stick with serial {self.serial} is visible "
+            raise HidError(f"no stick with serial {self.serial or '(none)'} is visible "
                            "(unplugged, or HidHide's cloak is on)")
         dev = hid.device()
-        dev.open_path(match[0]["path"])
+        try:
+            dev.open_path(match[0]["path"])
+        except OSError as exc:
+            raise HidError(f"Windows would not open the controller: {exc}") from None
         dev.set_nonblocking(True)
         self._dev = dev
+        self._ask()
         return self
 
     def close(self):
@@ -121,8 +153,7 @@ class Stick:
             data = self._dev.read(REPORT_LEN)
             if not data:
                 break
-            self._last = bytes(data)
-            self.reports += 1
+            self._keep(data)
         return self._last
 
 

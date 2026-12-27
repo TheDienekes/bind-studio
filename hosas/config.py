@@ -296,6 +296,35 @@ def renumber_labels(path: str, role: str, kind: str, mapping: dict) -> int:
     return changed
 
 
+def add_labels(path: str, role: str, names: dict) -> int:
+    """Name controls that have no name yet: ``{"button.5": "side button"}``
+    under ``[labels.ROLE]``. Existing names and the rest of the file stay.
+    Returns how many were added."""
+    import json
+    import re
+    have = {f"{k}.{n}" for (r, k, n) in load(path).labels if r == role.upper()}
+    new = []
+    for key, name in names.items():
+        name = re.sub(r"[\x00-\x1f\x7f]+", " ", str(name)).strip()[:60]
+        if name and key not in have and re.fullmatch(r"(axis|button|hat)\.\d+", key):
+            new.append(f'"{key}" = {json.dumps(name, ensure_ascii=False)}')
+    if not new:
+        return 0
+    with open(path, "r", encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    header = re.compile(r"^\s*\[labels\.%s\]\s*$" % re.escape(role), re.I)
+    at = next((i for i, line in enumerate(lines) if header.match(line)), None)
+    if at is None:
+        while lines and not lines[-1].strip():
+            lines.pop()
+        lines += ["", f"[labels.{role.upper()}]"] + new + [""]
+    else:
+        lines[at + 1:at + 1] = new
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines))
+    return len(new)
+
+
 def set_vjoy_per_stick(path: str, per_role: dict, povs_per_device: Optional[dict] = None,
                        buttons: Optional[int] = None, buttons_per_device: Optional[dict] = None) -> int:
     """Line-level edit of hosas.toml: give each [[devices]] entry its ``vjoy``

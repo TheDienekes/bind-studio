@@ -2,13 +2,15 @@
 <h1 align="center">Bind Studio</h1>
 <p align="center">Every button, where you want it.</p>
 
-Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and button boxes. It learns your controllers, feeds them to the game as one tidy virtual controller each, and shows you what every button does.
+Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and button boxes. It recognises your controllers, feeds them to the game as one tidy virtual controller each, and shows you what every button does.
 
 ![The 3D view](docs/3d-view.png)
 
 ## What it does
 
 - **Setup that walks you through it.** Plug in, wiggle, name, done.
+- **Works with almost any controller.** It asks the controller itself what buttons, axes and hats it has. It knows the names of about 1,000 models, and the button names for most of them.
+- **Photo map.** Take a photo of your controller, press each button and click where it is. From then on the photo lights up as you play and shows what every button does. Share the map as a file with anyone who has the same model.
 - **Overlay.** Your button names on top of the game, lighting up as you press. Change the size, colours, transparency and place.
 - **3D view.** A model of your stick with every name on it. It moves when yours does. (Turtle Beach VelocityOne Flightstick so far.)
 - **Layouts.** One per game or ship. Copy, rename, share as a file.
@@ -19,7 +21,7 @@ Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and bu
 
 ## Install
 
-Run `BindStudio-Setup-1.0.0.exe`. It brings everything along and leaves alone what you already have:
+Run `BindStudio-Setup-1.1.0.exe`. It brings everything along and leaves alone what you already have:
 
 - [vJoy](https://github.com/jshafer817/vJoy), the virtual controller the game sees
 - [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice
@@ -55,6 +57,7 @@ The 3D view is in `viewer3d/`. After a change there: `npm install`, then `npm ru
 | `bindstudio/` | the app: engine, devices, layouts, overlay, Star Citizen reader |
 | `bindstudio/studio/` | the window (one HTML page) |
 | `overlay/` | the overlay window (C#) |
+| `tools/make-known.py` | builds the list of known controllers from open databases |
 | `viewer3d/` | the 3D stick (three.js) |
 | `hosas/` | reads and writes Joystick Gremlin profiles and Elite binds |
 | `installer/` | the installer |

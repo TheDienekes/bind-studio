@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -70,14 +71,17 @@ def _find_root() -> str:
 ROOT = _find_root()
 sys.path.insert(0, ROOT)
 
+from bindstudio.engine.descriptor import layout_from  # noqa: E402
 from bindstudio.engine.hid_reader import VELOCITYONE, HidError, Stick, enumerate_controllers, enumerate_sticks  # noqa: E402
 from bindstudio.engine.layout import Calibrator, ReportLayout, calibration_steps, relearn_steps  # noqa: E402
 from bindstudio.engine.router import Router, load_config, routes_from_profile  # noqa: E402
 from bindstudio.engine.vjoy_out import VJoy, VJoyError  # noqa: E402
 from bindstudio.engine import editor  # noqa: E402
 from bindstudio.profiles import GAMES, ProfileError, ProfileStore  # noqa: E402
-from bindstudio.devices import Registry, add_role_to_config, role_name, role_word, guess_class, ROLE_WORDS  # noqa: E402
+from bindstudio.devices import Registry, add_role_to_config, class_of, role_name, role_word, title_of, ROLE_WORDS  # noqa: E402
+from bindstudio import devicemap, known  # noqa: E402
 from bindstudio import overlay as overlay_files, starcitizen  # noqa: E402
+from bindstudio.share import _labels_for  # noqa: E402
 from hosas import names  # noqa: E402
 
 #: How many controls the teach screen expects per device class (skip what a
@@ -92,6 +96,9 @@ CAPS_BY_CLASS = {
     "other": {"axes": 8, "buttons": 32, "hats": 1},
 }
 
+#: the name of a layout that came from the controller, not from teaching
+SELF_DESCRIBED = "from the controller"
+
 LAYOUT_DIR = os.path.join(ROOT, "bindstudio", "layouts")
 #: Shared layout (one model) - the fallback when a stick has no file of its own.
 LAYOUT_PATH = os.path.join(LAYOUT_DIR, "velocityone.json")
@@ -105,7 +112,7 @@ UI_PATH = os.path.join(HERE, "ui", "index.html")
 DEFAULT_PROFILE = os.path.join(ROOT, "examples", "HOSAS-EliteDangerous.xml")
 DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -147,6 +154,7 @@ class Api:
         self._calibrator: Optional[Calibrator] = None
         self._calibrating_role: Optional[str] = None
         self._scratch: Optional[ReportLayout] = None
+        self._maps = devicemap.Maps(os.path.join(ROOT, "bindstudio", "devices", "maps"))
         self._registry = Registry(os.path.join(ROOT, "bindstudio", "devices", "registry.json"))
         self._devices_cache: list = []
         self._watcher = None                # Watcher while the naming screen is open
@@ -176,9 +184,60 @@ class Api:
         for path in paths:
             if os.path.isfile(path):
                 lay = ReportLayout.load(path)
-                lay.name = f"velocityone-{role}" if same_model else f"layout-{role}"
+                if lay.name != SELF_DESCRIBED:
+                    lay.name = f"velocityone-{role}" if same_model else f"layout-{role}"
                 return lay
         return ReportLayout(f"velocityone-{role}" if same_model else f"layout-{role}")
+
+    def _read_from_device(self, role: str) -> bool:
+        """No layout for this device yet: take the one it describes itself, and
+        name its controls when it is a model we know. True when that worked."""
+        stick = self._sticks.get(role)
+        layout = self._layout_of(role)
+        described = getattr(stick, "descriptor", b"")
+        if layout.axes or layout.buttons or not described:
+            return False
+        layout = layout_from(described, SELF_DESCRIBED)
+        if layout is None:
+            return False
+        os.makedirs(LAYOUT_DIR, exist_ok=True)
+        layout.save(layout_path_for(role))
+        self._layouts[role] = layout
+        if self._router:
+            self._router.set_layout(role, layout)
+        self._name_controls(role, self._known_names(role))
+        return True
+
+    def _known_names(self, role: str) -> dict:
+        """What this model's controls are called, by the numbers they have here."""
+        dev = self._device(role)
+        native = layout_from(getattr(self._sticks.get(role), "descriptor", b""))
+        if native is None or not known.lookup(*self._ids(dev)).get("controls") and self._layout_of(role).name != SELF_DESCRIBED:
+            return {}
+        out = {}
+        for ident, name in known.names_for(*self._ids(dev), self._klass(dev), native).items():
+            here = self._moved_to(ident, native, self._layout_of(role))
+            if here:
+                out[here] = name
+        return out
+
+    @staticmethod
+    def _moved_to(ident: str, there, here) -> Optional[str]:
+        """"button.5" in one layout -> the number the same button has in another."""
+        kind, _, number = ident.partition(".")
+        key = devicemap.key_of(there, kind, int(number))
+        found = devicemap.find(here, key) if key else None
+        return f"{found[0]}.{found[1]}" if found else None
+
+    def _name_controls(self, role: str, names: dict) -> None:
+        from hosas.config import add_labels
+        if add_labels(self._config_path or os.path.join(ROOT, "hosas.toml"), role, names):
+            self._cfg = load_config(self._config_path)
+
+    @staticmethod
+    def _klass(dev) -> str:
+        vid, pid = dev.vid or VELOCITYONE[0], dev.pid or VELOCITYONE[1]
+        return class_of(vid, pid, dev.name or "")
 
     def _layout_of(self, role: str) -> ReportLayout:
         if role not in self._layouts:
@@ -840,12 +899,12 @@ class Api:
 
     def _decorate_devices(self, rows: list) -> list:
         from bindstudio.engine.hid_reader import is_virtual
-        by_serial = {d.serial: d.role for d in self._cfg.devices if d.serial}
+        by_id = {(d.vid or VELOCITYONE[0], d.pid or VELOCITYONE[1], d.serial): d.role for d in self._cfg.devices}
         out = []
         for r in rows:
             if is_virtual(r.get("vid", 0), r.get("pid", 0)):     # our own vJoy devices, remembered by an older scan
                 continue
-            role = by_serial.get(r.get("serial", ""))
+            role = by_id.get((r.get("vid", 0), r.get("pid", 0), r.get("serial", "")))
             out.append({**r, "role": role, "role_word": role_word(role) if role else None, "path": None})
         return out
 
@@ -910,8 +969,8 @@ class Api:
             cfg_path = self._config_path or os.path.join(ROOT, "hosas.toml")
             # What the teach screen asks for depends on what kind of thing it is:
             # pedals have a few axes and no buttons, a button box the reverse.
-            klass = guess_class(dev.get("product", ""), dev.get("manufacturer", ""), dev.get("usage", 0))
-            caps = CAPS_BY_CLASS.get(klass, CAPS_BY_CLASS["other"])
+            klass = class_of(dev["vid"], dev["pid"], dev.get("product", ""), dev.get("manufacturer", ""), dev.get("usage", 0))
+            caps = self._caps_from_device(dev) or CAPS_BY_CLASS.get(klass, CAPS_BY_CLASS["other"])
             add_role_to_config(cfg_path, role, dev, vjoy, **caps)
             self._cfg = load_config(self._config_path)
             # Elite merges vJoy devices with identical capabilities into one.
@@ -927,6 +986,7 @@ class Api:
             if self._router:
                 self._router.toggle(False)
             self._open_sticks()
+            knows = self._read_from_device(role_name(role))
             self._rebuild_vjoys()
             if self._router:
                 self._router.sticks = self._sticks
@@ -939,10 +999,136 @@ class Api:
             st = self.state()
             st["ok"] = True
             st["note"] = (f"{role_name(role)} added → vJoy {vjoy} (enable device {vjoy} in vJoyConf if it does "
-                          f"not exist). Now Calibrate it: axes, hat, then tap its buttons in the order you want.")
+                          f"not exist). " + ("Its axes and buttons were read from the device itself." if knows else
+                          "Now Calibrate it: axes, hat, then tap its buttons in the order you want."))
             return st
         except Exception as exc:
             return {"error": f"{type(exc).__name__}: {exc}"}
+
+    @staticmethod
+    def _caps_from_device(dev: dict) -> Optional[dict]:
+        """How many axes, buttons and hats, from the device itself."""
+        stick = Stick(dev.get("serial", ""), dev["vid"], dev["pid"])
+        try:
+            stick.open()
+        except HidError:
+            return None
+        finally:
+            stick.close()
+        layout = layout_from(stick.descriptor)
+        if layout is None:
+            return None
+        return {"axes": max([n for n in layout.axes if n <= 8], default=0), "buttons": max(layout.buttons, default=0), "hats": len(layout.hats)}
+
+    # ------------------------------------------------------------ photo maps
+
+    def device_map(self, role: str) -> dict:
+        """One device's picture and what is where on it (the picture itself:
+        device_photo). ``twin``: another device of the same model with a map."""
+        try:
+            dev = self._device(role)
+            found = self._maps.get(role)
+            layout = self._layout_of(role)
+            twin = next((d.role for d in self._cfg.devices if d.role != role and self._ids(d) == self._ids(dev) and self._maps.get(d.role)["rev"]), None)
+            return {"role": role, "rev": found["rev"], "spots": devicemap.spots_out(found["spots"], layout),
+                    "word": role_word(role), "name": dev.name, "klass": self._klass(dev),
+                    "axes": sorted(layout.axes), "buttons": sorted(layout.buttons), "hats": sorted(layout.hats),
+                    "labels": _labels_for(self._cfg, role), "twin": twin and {"role": twin, "word": role_word(twin)}}
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def device_photo(self, role: str) -> dict:
+        import base64
+        try:
+            raw = self._maps.photo(role)
+            return {"photo": "data:image/jpeg;base64," + base64.b64encode(raw).decode() if raw else None}
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def device_map_save(self, role: str, spots: list, photo: Optional[str] = None) -> dict:
+        """``photo`` (a JPEG data URL) only when the picture changed too."""
+        try:
+            self._device(role)
+            before = self._maps.get(role)
+            if photo is None and not before["rev"]:
+                return {"error": "add a photo first"}
+            self._maps.save(role, devicemap.spots_in(spots, self._layout_of(role), before["spots"]),
+                            devicemap.photo_bytes(photo) if photo else None)
+            return self.device_map(role)
+        except Exception as exc:
+            return {"error": f"The photo could not be saved: {exc}"}
+
+    def device_map_remove(self, role: str) -> dict:
+        try:
+            self._maps.remove(role)
+            return self.device_map(role)
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def device_map_copy(self, role: str, source: str) -> dict:
+        """The same picture and places for a second device of the same model."""
+        try:
+            if self._ids(self._device(role)) != self._ids(self._device(source)):
+                return {"error": "those are two different models"}
+            self._maps.save(role, self._maps.get(source)["spots"], self._maps.photo(source))
+            return self.device_map(role)
+        except Exception as exc:
+            return {"error": f"{type(exc).__name__}: {exc}"}
+
+    def device_map_export(self, role: str) -> dict:
+        try:
+            dev = self._device(role)
+            found = self._maps.get(role)
+            path = self._pick_save(re.sub(r"[^\w .-]+", "", dev.name or role).strip() + devicemap.EXT, (f"Bind Studio device (*{devicemap.EXT})",))
+            if not path:
+                return {"ok": False}
+            vid, pid = self._ids(dev)
+            path = devicemap.write_file(path, vid=vid, pid=pid, name=title_of({"vid": vid, "pid": pid, "product": dev.name}), klass=self._klass(dev),
+                                        spots=found["spots"], photo=self._maps.photo(role), layout=self._layout_of(role), labels=_labels_for(self._cfg, role))
+            return {"ok": True, "path": path}
+        except Exception as exc:
+            return {"error": f"The file could not be saved: {exc}"}
+
+    def device_map_import(self, role: str) -> dict:
+        """Put a shared device file on this device. It has to be the same model."""
+        try:
+            dev = self._device(role)
+            path = self._pick("Bind Studio device", (f"Bind Studio device (*{devicemap.EXT})",))
+            if not path:
+                return {"ok": False}
+            got = devicemap.read_file(path)
+            if (got["vid"], got["pid"]) != self._ids(dev):
+                return {"error": f"That file is for the {got['name']}. This is a different controller."}
+            layout = self._layout_of(role)
+            if not layout.axes and not layout.buttons:
+                os.makedirs(LAYOUT_DIR, exist_ok=True)
+                got["layout"].save(layout_path_for(role))
+                self._layouts[role] = got["layout"]
+                if self._router:
+                    self._router.set_layout(role, got["layout"])
+            # names go with the control, whatever number it has here
+            here, there = self._layout_of(role), got["layout"]
+            names = {}
+            for ident, name in got["labels"].items():
+                mine = self._moved_to(ident, there, here)
+                if mine:
+                    names[mine] = name
+            self._name_controls(role, names)
+            if got["photo"]:
+                self._maps.save(role, got["spots"], got["photo"])
+            return {**self.device_map(role), "ok": True}
+        except Exception as exc:
+            return {"error": str(exc)[:1].upper() + str(exc)[1:]}
+
+    def _device(self, role: str):
+        dev = next((d for d in self._cfg.devices if d.role == role), None)
+        if dev is None:
+            raise ValueError(f"no such device: {role}")
+        return dev
+
+    @staticmethod
+    def _ids(dev) -> tuple:
+        return (dev.vid or VELOCITYONE[0], dev.pid or VELOCITYONE[1])
 
     def open_profile_folder(self) -> dict:
         try:
@@ -959,6 +1145,8 @@ class Api:
         """Open sticks, load vJoy, build the router, start the thread."""
         try:
             self._open_sticks()
+            for role in list(self._sticks):
+                self._read_from_device(role)
             self._load_vjoys()
             self._load_routes(self._profile_path)
             self._router = Router(self._sticks, dict(self._layouts), self._vjoys, self._routes)
@@ -996,7 +1184,7 @@ class Api:
         self._sticks, self._stick_errors = {}, {}
         for dev in self._cfg.devices:
             stick = (Stick(dev.serial, dev.vid or VELOCITYONE[0], dev.pid or VELOCITYONE[1])
-                     if dev.serial else None)
+                     if dev.serial or dev.vid else None)      # many controllers have no serial number at all
             if stick is None:
                 self._stick_errors[dev.role] = "no serial in hosas.toml — run spikes/identify_sticks.py"
                 continue
@@ -1014,6 +1202,7 @@ class Api:
                     try:
                         stick.open()
                         self._stick_errors.pop(role, None)
+                        self._read_from_device(role)
                     except HidError as exc:
                         self._stick_errors[role] = str(exc)
             if self._vjoy_error or any(not getattr(v, "_dll", None) for v in self._vjoys.values()):
@@ -1446,6 +1635,10 @@ class Api:
                 self._last_flips = notes
             except Exception as exc:          # never lose a calibration over this
                 self._last_flips = [f"layout saved, but routes/binds not updated: {exc}"]
+        try:
+            self._name_controls(role, self._known_names(role))
+        except Exception:                    # names are nice to have
+            pass
 
     # ------------------------------------------------------------ state
 
@@ -1483,12 +1676,13 @@ class Api:
                 "saved": any(os.path.isfile(layout_path_for(r)) for r in self._layouts) or os.path.isfile(LAYOUT_PATH),
             },
             "layouts": {r: {"axes": len(l.axes), "buttons": len(l.buttons), "hats": len(l.hats),
-                            "own": os.path.isfile(layout_path_for(r))}
+                            "own": os.path.isfile(layout_path_for(r)), "auto": l.name == SELF_DESCRIBED,
+                            "axis_numbers": sorted(l.axes)}
                         for r, l in self._layouts.items()},
             "calibration": cal,
             "roles": [d.role for d in self._cfg.devices],
             "caps": {d.role: {"axes": d.axes, "buttons": d.buttons, "hats": d.hats, "name": d.name,
-                              "klass": guess_class(d.name or ""), "word": role_word(d.role)}
+                              "klass": self._klass(d), "word": role_word(d.role)}
                      for d in self._cfg.devices},
             "orientation": {d.role: d.orientation for d in self._cfg.devices},
             "labels": {d.role: {f"{k[1]}.{k[2]}": v for k, v in self._cfg.labels.items() if k[0] == d.role}
@@ -1820,6 +2014,8 @@ def self_check(out_path: Optional[str] = None) -> int:
         report["console_ui"] = os.path.isfile(UI_PATH)
         report["overlay_program"] = overlay_files.find_exe(ROOT)
         report["viewer_3d"] = os.path.isfile(os.path.join(HERE, "studio", "viewer3d.js"))
+        report["photo_page"] = os.path.isfile(os.path.join(HERE, "studio", "photo.js"))
+        report["known_example"] = known.lookup(0x044F, 0xB10A).get("name")
         report["icon"] = __import__("bindstudio.studio", fromlist=["icon_path"]).icon_path()
         api.shutdown()
     except Exception as exc:
@@ -1836,7 +2032,7 @@ def self_check(out_path: Optional[str] = None) -> int:
 
 def window_check(out_path: str) -> int:
     """``BindStudio.exe --check-window file``: open the app in a window nobody
-    sees, walk to the overlay and the 3D page, write what happened to ``file``
+    sees, walk to the overlay, the 3D page and the photo map, write what happened to ``file``
     and the 3D picture next to it. Leaves the engine and the overlay off."""
     import base64
     import json
@@ -1858,6 +2054,9 @@ def window_check(out_path: str) -> int:
             window.evaluate_js("nav('three'); 1")
             time.sleep(2)
             report["three"] = window.evaluate_js("document.getElementById('three-msg') ? document.getElementById('three-msg').textContent : 'drawn'")
+            window.evaluate_js("nav('photo'); 1")
+            time.sleep(2)
+            report["photo"] = window.evaluate_js("document.querySelector('#ph-stage image') ? 'drawn, ' + document.querySelectorAll('#ph-stage text').length + ' names' : document.getElementById('ph-stage').textContent")
             report["fonts"] = window.evaluate_js("[...document.fonts].filter(f=>f.status==='loaded').map(f=>f.family).join(', ')")
             report["script_errors"] = window.evaluate_js("JSON.stringify(window.__e)")
             window.evaluate_js("if (A.three) { A.three.draw(); A.three.still().then(d => { window.__p = d; }); } 1")
