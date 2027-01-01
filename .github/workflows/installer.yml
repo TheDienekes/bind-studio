@@ -45,6 +45,12 @@ jobs:
           path: dist/BindStudio-Setup-*.exe
           # the older one asks this PC for updates instead of GitHub: only for the test
           retention-days: ${{ matrix.which == 'older' && 1 || 30 }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.which == 'installer'
+        with:
+          name: app
+          path: dist/BindStudio/
+          retention-days: 7
   update:
     needs: build
     runs-on: windows-2022

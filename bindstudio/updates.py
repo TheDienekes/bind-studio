@@ -181,27 +181,41 @@ class Updates:
     # ---------------------------------------------------------------- looking
 
     def after_update(self) -> Optional[str]:
-        """Called once at the start: says how the last update ended, and
-        removes its installer."""
+        """Called once at the start: says how the last update ended."""
         wanted = self._read().get("installing")
-        try:
-            for name in os.listdir(self._folder):
-                if name.startswith("BindStudio-Setup-"):
-                    os.remove(os.path.join(self._folder, name))
-            if wanted:
-                self._save()
-        except OSError:
-            pass
         if not wanted:
             return None
+        try:
+            self._save()
+        except OSError:
+            pass
         if order(self._have) and order(wanted) and order(self._have) >= order(wanted):
             return f"Bind Studio is now version {self._have}. Your layouts are as you left them."
         return f"The update to {wanted} didn't finish, so this is still {self._have}. Your layouts are as you left them. You can try again under Settings."
 
+    def tidy(self) -> bool:
+        """Remove installers that are done. False: one is still in use, because
+        the installer that opened this app needs a moment to end itself."""
+        with self._lock:
+            if self._state in ("downloading", "starting"):
+                return True
+            try:
+                for name in os.listdir(self._folder):
+                    if name.startswith("BindStudio-Setup-"):
+                        os.remove(os.path.join(self._folder, name))
+            except FileNotFoundError:
+                pass
+            except OSError:
+                return False
+            return True
+
     def watch(self) -> None:
         def run():
-            if self._stop.wait(3):                   # let the window come up first
-                return
+            for _ in range(20):                      # let the window come up first
+                if self._stop.wait(3):
+                    return
+                if self.tidy():
+                    break
             while True:
                 if self._auto:
                     self.check(quiet=True)

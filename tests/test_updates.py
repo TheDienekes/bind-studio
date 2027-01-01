@@ -120,7 +120,10 @@ class TestUpdate(unittest.TestCase):
         self.assertEqual(self.install(), [data])
         self.assertEqual(self.closed, [True])
         new = updates.Updates(self.root, "1.4.0", lambda: None)
-        self.assertIn("now version 1.4.0", new.after_update())
+        with mock.patch.object(updates.os, "remove", side_effect=PermissionError):     # the installer that opened us still runs
+            self.assertIn("now version 1.4.0", new.after_update())
+            self.assertFalse(new.tidy())
+        self.assertTrue(new.tidy())
         self.assertEqual(self.files(), ["settings.json"])
         self.assertIsNone(new.after_update())
 

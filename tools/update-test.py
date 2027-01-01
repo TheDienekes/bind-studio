@@ -86,24 +86,24 @@ def run(old_setup, new_setup):
         print(open(report).read() if os.path.exists(report) else "no report")
         log = os.path.join(DATA, "updates", "install.log")
         print("".join(open(log, encoding="utf-8-sig", errors="replace").readlines()[-60:]) if os.path.exists(log) else "no installer log")
-    settings, until = os.path.join(DATA, "updates", "settings.json"), time.time() + 240
+    settings, until = os.path.join(DATA, "updates", "settings.json"), time.time() + 90
     while time.time() < until:                 # the new app takes "installing" out once its page is up
         try:
-            if version_of(EXE) == new and "installing" not in json.load(open(settings)):
+            left = [f for f in os.listdir(os.path.dirname(settings)) if f.endswith(".exe")]
+            if version_of(EXE) == new and "installing" not in json.load(open(settings)) and not left:
                 break
         except (OSError, ValueError):
             pass
         time.sleep(2)
     else:
-        raise SystemExit(f"FAILED: {version_of(EXE)} is installed and the new version did not open")
+        print(open(settings).read() if os.path.exists(settings) else "no update settings", os.listdir(os.path.dirname(settings)))
+        raise SystemExit(f"FAILED: {version_of(EXE)} is installed, and the new version did not open or did not clean up")
     running = subprocess.run(["tasklist", "/fi", "imagename eq BindStudio.exe"], capture_output=True, text=True).stdout
     print(running)
     assert "BindStudio.exe" in running, "the new version is not open"
     after = tree(DATA)
     changed = [k for k in before if after.get(k) != before[k]]
     assert not changed, f"changed by the update: {changed}"
-    left = [f for f in os.listdir(os.path.join(DATA, "updates")) if f.endswith(".exe")]
-    assert not left, f"left behind: {left}"
     subprocess.run(["taskkill", "/f", "/im", "BindStudio.exe"], capture_output=True)
     print(f"OK: {OLD} updated itself to {new}, opened again, and {len(before)} layout and settings files are the same")
 
