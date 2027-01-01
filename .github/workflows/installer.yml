@@ -1,0 +1,48 @@
+# Tests, builds the installer on Windows, and lets an older version update itself to it.
+# It never publishes anything: the installer is attached to the run.
+name: Installer
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+      - run: pip install -r requirements.txt
+      - run: python run_tests.py
+      - name: Build the installer
+        shell: cmd
+        run: build-installer.cmd < nul
+      - name: Keep it
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item dist\BindStudio-Setup-*.exe out\
+          Get-FileHash out\*.exe | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: out/
+      - name: Build an older version
+        shell: cmd
+        run: |
+          python tools\update-test.py old
+          build-installer.cmd < nul
+      - name: Let it update itself
+        shell: pwsh
+        run: |
+          # the drivers have nothing to do with this: pretend they are there
+          New-Item -ItemType File -Force "$env:ProgramFiles\vJoy\x64\vJoyInterface.dll" | Out-Null
+          New-Item -Force "HKLM:\SOFTWARE\Classes\Installer\Dependencies\NSS.Drivers.HidHide.x64" | Out-Null
+          python tools\update-test.py run (Resolve-Path dist\BindStudio-Setup-1.2.9.exe) (Get-ChildItem out\*.exe).FullName
+          if ($LASTEXITCODE) { exit 1 }

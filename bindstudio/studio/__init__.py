@@ -28,18 +28,20 @@ def icon_path():
     return None
 
 
-def main(check: str = "", bring_from: str = "") -> int:
+def main(check: str = "", bring_from: str = "", update: bool = False) -> int:
     """``check``: ``BindStudio.exe --check-start file [folder]`` opens the same
     window out of sight, waits for the page, writes what happened to ``file``
     and closes. With ``folder`` it first brings everything over from there and
-    lets the app restart itself; the restarted app writes the file."""
+    lets the app restart itself; the restarted app writes the file.
+    ``update``: ``--check-update file`` looks for a new version and presses
+    Update, for tools/update-test.py."""
     try:
         import webview
     except ImportError:
         print("pywebview is not installed:  pip install pywebview hidapi")
         return 2
     from bindstudio.studio import single
-    if not check and not single.claim():
+    if (not check or update) and not single.claim():
         return 0
     if not _has_webview2():
         return 1
@@ -60,7 +62,7 @@ def main(check: str = "", bring_from: str = "") -> int:
     # Never touch window.native from an event: those run on another thread, and
     # setting a property there holds Python's lock while it waits for a window
     # that is waiting for the same lock. That froze the app at random.
-    webview.start(*([_check, (window, api, check, bring_from)] if check else []), icon=icon_path())
+    webview.start(*([_check, (window, api, check, bring_from, update)] if check else []), icon=icon_path())
     return 0
 
 
@@ -109,7 +111,7 @@ def _closed(window, api) -> None:
             other.destroy()
 
 
-def _check(window, api, out: str, bring_from: str) -> None:
+def _check(window, api, out: str, bring_from: str, update: bool = False) -> None:
     import json
     import time
     began = time.time()
@@ -123,6 +125,19 @@ def _check(window, api, out: str, bring_from: str) -> None:
         report.update(roles=state["roles"], layout=(state["profile_info"] or {}).get("name"), layouts=len(state["profiles"]),
                       setup_shown=window.evaluate_js("!document.getElementById('setup').classList.contains('hidden')"))
         report["ok"] = bool(report["loaded"]) and report["seconds"] < 20
+        if update:
+            window.evaluate_js("showMode('app'); call('update_check'); 1")
+            until = time.time() + 60
+            while time.time() < until and not window.evaluate_js("!!document.querySelector('#upd .primary')"):
+                time.sleep(.5)
+            report["card"] = window.evaluate_js("document.getElementById('upd').textContent")
+            with open(out, "w", encoding="utf-8") as fh:      # a good update ends this process
+                json.dump(report, fh, indent=1)
+            window.evaluate_js("document.querySelector('#upd .primary').click(); 1")
+            time.sleep(2)
+            while api._updates.view()["state"] != "idle":
+                time.sleep(.5)
+            report.update(ok=False, error=api._updates.view()["error"])
         if bring_from:
             api._pick_folder = lambda *_a, **_k: bring_from
             api._restart_args = ["--check-start", out]

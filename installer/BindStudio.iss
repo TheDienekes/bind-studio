@@ -13,7 +13,7 @@
 
 #define AppName "Bind Studio"
 #ifndef AppVersion
-  #define AppVersion "1.2.1"
+  #define AppVersion "1.3.0"
 #endif
 #define Publisher "Bind Studio"
 #define ExeName "BindStudio.exe"
@@ -76,6 +76,8 @@ Filename: "{tmp}\HidHide_Setup.exe"; Parameters: "/exenoui /qn /norestart"; Stat
 ; let Bind Studio see sticks that are hidden from games. Harmless when HidHide isn't there or needs a restart first.
 Filename: "{app}\{#ExeName}"; Parameters: "--hidhide-allow"; StatusMsg: "Letting Bind Studio see your controllers..."; Flags: runhidden waituntilterminated; Check: HidHideInstalled
 Filename: "{app}\{#ExeName}"; Description: "Launch {#AppName} now"; Flags: postinstall nowait skipifsilent
+; an update the app started (bindstudio\updates.py): open the app again, as the user and not as administrator
+Filename: "{app}\{#ExeName}"; Flags: nowait runasoriginaluser; Check: IsUpdate
 
 [UninstallRun]
 Filename: "{app}\{#ExeName}"; Parameters: "--hidhide-forget"; Flags: runhidden waituntilterminated; RunOnceId: "HidHideForget"
@@ -88,6 +90,33 @@ var
   HidHideWasMissing: Boolean;
 
 function HidHideInstalled: Boolean; forward;
+
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  // Windows gave permission: this tells the app that it can close now
+  if IsUpdate then
+    CreateMutex('Local\BindStudio.Updating');
+  Result := True;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Waited: Integer;
+begin
+  // give the app time to let go of the controllers; after that CloseApplications ends it
+  Waited := 0;
+  while IsUpdate and CheckForMutexes('Local\BindStudio.OneWindow') and (Waited < 20000) do
+  begin
+    Sleep(200);
+    Waited := Waited + 200;
+  end;
+  Result := '';
+end;
 
 procedure InitializeWizard();
 begin

@@ -153,6 +153,7 @@ from bindstudio.profiles import GAMES, OTHER, ProfileError, ProfileStore  # noqa
 from bindstudio.devices import Registry, add_role_to_config, class_of, role_name, role_word, title_of, ROLE_WORDS  # noqa: E402
 from bindstudio import devicemap, known  # noqa: E402
 from bindstudio import overlay as overlay_files, starcitizen  # noqa: E402
+from bindstudio import updates  # noqa: E402
 from bindstudio.share import _labels_for  # noqa: E402
 from hosas import names  # noqa: E402
 
@@ -186,7 +187,7 @@ DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 #: which id is which hand in DEFAULT_PROFILE
 STARTER_DEVICES = os.path.join(ROOT, "examples", "devices.json")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -248,6 +249,7 @@ class Api:
         self._window = None
         self._started = lambda: None        # the page is up; studio.main() stops its watch on the start
         self._restart_args: list = []
+        self._updates = updates.Updates(ROOT, APP_VERSION, self._close_for_update)
         self._capture_base = None
         self._last_flips = []
         self._lock = threading.Lock()
@@ -1365,7 +1367,9 @@ class Api:
             if self._overlay.settings["on"]:
                 self._overlay_start()
             notices, self._notices = self._notices, []
-            return {**self.state(), "notices": notices}
+            updated = self._updates.after_update()
+            self._updates.watch()
+            return {**self.state(), "notices": notices, "updated": updated}
         except Exception:
             return {"error": traceback.format_exc()}
 
@@ -1424,6 +1428,7 @@ class Api:
             return {"error": traceback.format_exc()}
 
     def shutdown(self) -> None:
+        self._updates.stop()
         self._overlay_stop.set()
         self._overlay.stop()
         if self._router:
@@ -1596,6 +1601,42 @@ class Api:
         env = {**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"}
         subprocess.Popen([sys.executable, *self._restart_args], env=env, close_fds=True)
         os._exit(0)
+
+    # ------------------------------------------------------------ updates
+
+    def update_check(self) -> dict:
+        self._updates.check()
+        return self.state()
+
+    def update_set(self, patch: dict) -> dict:
+        """auto: look for new versions by itself. tests: offer test versions too."""
+        try:
+            self._updates.change(patch if isinstance(patch, dict) else {})
+            return self.state()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def update_install(self) -> dict:
+        try:
+            self._updates.install()
+            return self.state()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def update_page(self) -> dict:
+        """What's new, in the browser."""
+        import webbrowser
+        offer = self._updates.view()["offer"]
+        webbrowser.open(offer["page"] if offer else updates.REPO + "/releases")
+        return {"ok": True}
+
+    def _close_for_update(self) -> None:
+        """The installer is running and waits for this app to go away. The
+        mutex it watches (studio/single.py) goes with the process, not before."""
+        try:
+            self.shutdown()
+        finally:
+            os._exit(0)
 
     def save_picture(self, data_url: str) -> dict:
         """The 3D view's picture, saved where the user says."""
@@ -1940,6 +1981,7 @@ class Api:
         return {
             **snap,
             "version": APP_VERSION,
+            "update": self._updates.view(),
             "profile": self._profile_path,
             "binds": self._binds_path,
             **self._profile_state(),
@@ -2426,6 +2468,7 @@ def buttons_check(out_path: str) -> int:
         def _no(self, *_a) -> dict:
             return {"ok": False}
         vjoy_setup = hidhide_setup = hidhide_allow = open_console = open_profile_folder = profile_deploy = _no
+        update_check = update_install = update_page = _no
 
         def _pick(self, *_a, **_k): return None
         _pick_save = _pick_folder = _pick
@@ -2503,6 +2546,9 @@ def main(argv=None) -> int:
     if "--check-start" in args:
         from bindstudio.studio import main as studio_main
         return studio_main(*args[args.index("--check-start") + 1:][:2])
+    if "--check-update" in args:
+        from bindstudio.studio import main as studio_main
+        return studio_main(args[args.index("--check-update") + 1], update=True)
     if "--check-buttons" in args:
         return buttons_check(args[args.index("--check-buttons") + 1])
     if "--check-window" in args:

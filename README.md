@@ -29,6 +29,8 @@ Download the newest `BindStudio-Setup` from [Releases](https://github.com/TheDie
 - [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice. The installer puts Bind Studio on its allowed list
 - Microsoft's WebView2, which draws the window
 
+Bind Studio looks for a new version once a day and shows an Update button when there is one. Nothing is installed until you press it. It checks the download against the checksum on GitHub, and your layouts stay. You can switch the looking off, or ask for test versions, under Settings. Version 1.2.1 and older can't do this, so get the newer one by hand once.
+
 Windows may warn that the installer is from an unknown publisher, because it isn't signed. Your layouts live in `%LOCALAPPDATA%\BindStudio` and stay there if you uninstall.
 
 ## The overlay

@@ -18,6 +18,7 @@
     profiles: [],
     active: null,
     moved: new Set(),
+    update: { have: "1.2.1", state: "idle", error: null, auto: true, tests: false, checked: 1798774800, can: true, progress: null, offer: null },
     maps: {},                 // role -> {rev, spots, photo}
     t: 0,
     functions: {},            // function -> [role, kind, number, dir, half]
@@ -77,7 +78,7 @@
     for (const d of M.vjoy.devices) vjoys[d.device] = { axes: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(i => [i, M.enabled ? Math.sin(M.t / 5 + i) * .4 : 0])), buttons: Object.fromEntries(Array.from({ length: 32 }, (_, i) => [i + 1, M.enabled && (M.t + i) % 40 < 3])), povs: { 1: null } };
     const cal = M.cal ? { role: M.cal.role, index: M.cal.index, total: M.cal.steps.length, prompt: M.cal.steps[M.cal.index] || "done", kind: "axis", samples: M.cal.samples, log: M.cal.log, auto: M.cal.index >= 8 && M.cal.index < 12, collect: M.cal.index === 12, progress: M.cal.index === 12 ? `${Math.min(24, M.cal.samples)} buttons so far` : "", armed: true } : null;
     return {
-      version: "0.0.0", enabled: M.enabled, fps: M.enabled ? 200 : 0, sticks, vjoy: {}, vjoys, routes: 42,
+      version: "1.2.1", update: { ...M.update }, enabled: M.enabled, fps: M.enabled ? 200 : 0, sticks, vjoy: {}, vjoys, routes: 42,
       profile: "C:\\...\\profiles\\HOSAS\\routing.xml", binds: M.active && M.active.game === "elite-dangerous" ? "C:\\...\\profiles\\HOSAS\\HOSAS.4.2.binds" : null,
       profile_info: profileInfo(), profiles: M.profiles.map(p => ({ name: p.name, game: p.game, game_label: label(p), updated: "2026-09-09T12:00:00" })),
       games: [{ id: "elite-dangerous", label: "Elite Dangerous", binds: true }, { id: "star-citizen", label: "Star Citizen", binds: false }, { id: "vjoy-only", label: "Another game", binds: false }],
@@ -156,6 +157,10 @@
     },
     overlay_source: async s => { M.ov.names.chosen = s; M.ov.names.source = s === "auto" ? "star-citizen" : s; return ov(); },
     overlay_pick_file: async () => ov(),
+    update_check: async () => { M.update.offer = { version: "1.3.0", test: false, page: "https://github.com/TheDienekes/bind-studio/releases/tag/v1.3.0" }; return state(); },
+    update_set: async p => { Object.assign(M.update, p); return state(); },
+    update_install: async () => { Object.assign(M.update, { state: "downloading", progress: 40 }); window.MOCK_UPDATE = M.update; return state(); },
+    update_page: async () => ({ ok: true }),
     bring_over: async () => ({ ok: true, layouts: 3, restarts: true }),
     device_map: async role => {
       const m = M.maps[role] || { rev: 0, spots: [] }, r = M.roles.find(x => x.id === role), twin = M.roles.find(x => x.id !== role && (M.maps[x.id] || {}).rev);

@@ -6,7 +6,7 @@ rem   3. Inno Setup (ISCC.exe)     -> dist\BindStudio-Setup-<version>.exe
 rem Needs: Python 3.11+ with pip, Inno Setup 6 (https://jrsoftware.org/isdl.php), curl (in Windows 10+).
 setlocal
 cd /d "%~dp0"
-set VERSION=1.0.0
+for /f "tokens=3 delims= " %%V in ('findstr /b "APP_VERSION" bindstudio\app.py') do set VERSION=%%~V
 if not "%~1"=="" set VERSION=%~1
 
 call build-exe.cmd nopause || (echo exe build failed & pause & exit /b 1)

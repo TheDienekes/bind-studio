@@ -210,6 +210,16 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   check(lean({ 2: 1 }, [2]).x < 0, "3D: still right when the layout counts that axis the other way round");
   check(lean({ 1: 1 }).z < 0 && lean({ 3: 1 }).y < 0 && lean({ 6: 1 }).lever(6) < 0, "3D: right is right, clockwise is clockwise, a lever pushed up goes up");
 
+  console.log("updates");
+  await page("settings");
+  check($("upd").classList.contains("hidden") && /newest version, 1\.2\.1/.test(text($("up-text"))), "nothing new: no card, and Settings says so");
+  await click("up-check"); await sleep(300);
+  check(!$("upd").classList.contains("hidden") && /1\.3\.0 is out/.test(text($("upd"))), "a new version shows a card on every page");
+  await click("up-tests"); await sleep(200); check($("up-tests").getAttribute("aria-checked") === "true", "test versions can be switched on");
+  await click(doc.querySelector("#upd .primary")); await sleep(300); check(/Downloading, 40%/.test(text($("upd"))), "Update shows how far the download is");
+  Object.assign(window.MOCK_UPDATE, { state: "idle", error: "Nothing was changed." }); await sleep(400);
+  check(/Nothing was changed/.test(text($("upd"))) && /Try again/.test(text($("upd"))), "a failed update says why and can be tried again");
+
   console.log("theme + set up again");
   $("theme").value = "dark"; $("theme").dispatchEvent(new window.Event("change"));
   check(doc.documentElement.getAttribute("data-theme") === "dark", "dark theme stamps the root");
