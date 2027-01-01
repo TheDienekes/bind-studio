@@ -8,7 +8,9 @@
       { key: "10f5:7055:AAA1", vid: 0x10F5, pid: 0x7055, serial: "AAA1", product: "VelocityOne Flightstick", manufacturer: "Turtle Beach", usage: 4, present: true, klass: "stick", nickname: "", role: null, role_word: null, vidpid: "10F5:7055" },
       { key: "10f5:7055:BBB2", vid: 0x10F5, pid: 0x7055, serial: "BBB2", product: "VelocityOne Flightstick", manufacturer: "Turtle Beach", usage: 4, present: true, klass: "stick", nickname: "", role: null, role_word: null, vidpid: "10F5:7055" },
       { key: "044f:b10a:-", vid: 0x044F, pid: 0xB10A, serial: "", product: "T.16000M", manufacturer: "Thrustmaster", usage: 4, present: false, klass: "stick", nickname: "old stick", role: null, role_word: null, vidpid: "044F:B10A" },
+      { key: "045e:02ff:X1", vid: 0x045E, pid: 0x02FF, serial: "X1", product: "Controller (Xbox One For Windows)", title: "Xbox controller", manufacturer: "Microsoft", usage: 5, present: true, klass: "pad", nickname: "", role: null, role_word: null, vidpid: "045E:02FF", xinput: true },
     ],
+    ignoreXbox: true, removed: {},
     roles: [],                 // [{id, key, word, name}]
     layouts: {},               // role -> {axes,buttons,hats,own}
     cal: null,
@@ -94,12 +96,16 @@
   }
   const api = {
     boot: async () => state(), state: async () => state(),
-    devices: async () => ({ devices: M.devs, roles: M.roles.map(r => r.id), next_vjoy: M.roles.length + 1 }),
+    devices: async () => ({ ignore_xbox: M.ignoreXbox, devices: M.devs.map(d => ({ ...d, ignored: !d.role && (d.chosen === undefined ? !!d.xinput && M.ignoreXbox : d.chosen) })), roles: M.roles.map(r => r.id), next_vjoy: M.roles.length + 1 }),
     devices_scan: async () => ({ ok: true, devices: M.devs }),
     devices_watch: async on => ({ ok: true, watching: on ? 2 : 0 }),
     devices_moved: async () => ({ moved: [...M.moved] }),
     role_words: async () => ({ classes: { stick: [{ id: "LEFT", word: "left hand" }, { id: "RIGHT", word: "right hand" }], throttle: [{ id: "THROTTLE", word: "throttle" }], pedals: [{ id: "PEDALS", word: "feet" }], wheel: [{ id: "WHEEL", word: "wheel" }], panel: [{ id: "PANEL", word: "panel" }], pad: [{ id: "PAD", word: "pad" }], other: [{ id: "DEVICE", word: "device" }] }, taken: M.roles.map(r => r.id) }),
     device_add: async (key, role) => { const d = M.devs.find(x => x.key === key); const id = role.toUpperCase().replace(/[^A-Z0-9]+/g, "_"); d.role = id; d.role_word = WORDS[id] || id.toLowerCase(); M.roles.push({ id, key, word: d.role_word, name: d.product }); seedFunctions(); return { ...state(), note: `${d.product} added as ${id} on vJoy ${M.roles.length}` }; },
+    device_ignore: async (key, on) => { M.devs.find(d => d.key === key).chosen = on; return api.devices(); },
+    devices_ignore_xbox: async on => { M.ignoreXbox = on; M.devs.forEach(d => { if (d.xinput) delete d.chosen; }); return api.devices(); },
+    device_remove: async role => { const r = M.roles.find(x => x.id === role), d = M.devs.find(x => x.key === r.key); M.roles = M.roles.filter(x => x !== r); Object.assign(d, { role: null, role_word: null, chosen: true }); M.hh.left_hidden = [d.key]; return { ...state(), ok: true, key: d.key, note: "Left hand removed." }; },
+    device_unhide: async key => { M.unhidden = key; M.hh.left_hidden = []; return { ok: true, shown: 1 }; },
     device_nickname: async (key, nick) => { const d = M.devs.find(x => x.key === key); if (d) d.nickname = nick; return api.devices(); },
     calibrate_start: async role => { M.cal = { role, index: 0, samples: 0, log: [], steps: ["Hands off the stick. Let every control settle, then continue.", ...[1, 2, 3, 4, 5, 6, 7, 8].map(i => `Move ${AXL[i]}: ${i === 2 ? "FORWARD (away from you)" : i === 5 ? "UP (away from you)" : "RIGHT"} first, all the way, then all the way the other way, then back to centre, then continue.`), "Hold hat 1 UP, then continue.", "Hold hat 1 RIGHT, then continue.", "Hold hat 1 DOWN, then continue.", "Tap the buttons ONE AT A TIME in the order you want them numbered."] }; return state(); },
     calibrate_next: async skip => { if (!M.cal) return state(); M.cal.log.push((skip ? "skipped: " : "captured: ") + M.cal.steps[M.cal.index].slice(0, 40)); M.cal.index++; M.cal.samples = 0; if (M.cal.index >= M.cal.steps.length) { M.layouts[M.cal.role] = { axes: 8, buttons: 24, hats: 1, own: true }; const r = M.cal.role; M.cal = null; return { ...state(), calibration_result: `${r}: 8 axes, 24 buttons, 1 hat learned` }; } return state(); },
@@ -174,7 +180,7 @@
     save_picture: async d => ({ ok: d.startsWith("data:image/png"), path: "C:\\...\\my-sticks.png" }),
     reconnect: async () => state(), toggle: async on => { M.enabled = !!on; return state(); }, shutdown: async () => ({}),
   };
-  window.pywebview = { api };
+  window.pywebview = { api }; window.__mock = M;
   // corner controls to fake movement
   const box = document.createElement("div");
   box.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:99;display:flex;gap:6px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;padding:6px;font:12px system-ui;box-shadow:0 6px 24px rgba(17,22,32,.12)";

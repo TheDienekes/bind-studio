@@ -12,6 +12,8 @@ import re
 import threading
 from typing import Optional
 
+from bindstudio.engine import xinput
+
 VELOCITYONE = (0x10F5, 0x7055)
 REPORT_LEN = 256
 
@@ -30,6 +32,18 @@ def _hid():
     except ImportError:
         raise HidError("hidapi is not installed:  pip install hidapi") from None
     return hid
+
+
+def _open_path(hid, path):
+    """An open, non-blocking device. An Xbox controller is read through XInput,
+    because Windows never sends its input to the HID device."""
+    if xinput.is_xinput(path):
+        dev = xinput.XboxPad({i["path"] for i in hid.enumerate() if xinput.is_xinput(i.get("path"))})
+    else:
+        dev = hid.device()
+    dev.open_path(path)
+    dev.set_nonblocking(True)
+    return dev
 
 
 def enumerate_sticks(vid: int = VELOCITYONE[0], pid: int = VELOCITYONE[1]):
@@ -109,6 +123,7 @@ def enumerate_controllers(known=()):
             "serial": serial,
             "path": info.get("path"),
             "usage": int(info.get("usage") or 0),
+            "xinput": xinput.is_xinput(info.get("path")),
         })
     out.sort(key=lambda d: (d["product"].lower(), d["serial"]))
     return out
@@ -172,12 +187,10 @@ class Stick:
         if not match:
             raise HidError(f"no stick with serial {self.serial or '(none)'} is visible "
                            "(unplugged, or HidHide's cloak is on)")
-        dev = hid.device()
         try:
-            dev.open_path(match[0]["path"])
+            dev = _open_path(hid, match[0]["path"])
         except OSError as exc:
             raise HidError(f"Windows would not open the controller: {exc}") from None
-        dev.set_nonblocking(True)
         self._ask(dev)
         self._dev = dev
 
@@ -254,10 +267,7 @@ class Watcher:
             if key in self._devs or not c.get("path"):
                 continue
             try:
-                dev = hid.device()
-                dev.open_path(c["path"])
-                dev.set_nonblocking(True)
-                self._devs[key] = dev
+                self._devs[key] = _open_path(hid, c["path"])
             except Exception as exc:              # cloaked, busy, or gone
                 self.errors[key] = str(exc)
         return self

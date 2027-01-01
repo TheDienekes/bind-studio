@@ -14,6 +14,7 @@ Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and bu
 - **Overlay.** Your button names on top of the game, lighting up as you press. Change the size, colours, transparency and place.
 - **3D view.** A model of your stick with every name on it. It moves when yours does. (Turtle Beach VelocityOne Flightstick so far.)
 - **Any game.** Make a layout for each game: pick one Bind Studio found on your PC, or type any name. Copy, rename, share as a file.
+- **Leaves alone what you don't want.** Ignore any controller, or remove one you added: games then see it directly again, and its buttons are kept in case it comes back. Xbox controllers are ignored from the start, because most games read them by themselves. One switch lets them in.
 - **One place for your controllers.** See them in 3D, on a photo or as a list. Press a button and it shows what that button does, so you can change it.
 - **Elite Dangerous.** Bind Studio writes its binds. Change binds in the app and save them to the game.
 - **Star Citizen.** Reads your binds to name every button. It never writes to the game's files.
