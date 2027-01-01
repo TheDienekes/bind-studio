@@ -219,10 +219,11 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   console.log("updates");
   await page("settings");
   check($("upd").classList.contains("hidden") && /newest version, 1\.2\.1/.test(text($("up-text"))), "nothing new: no card, and Settings says so");
+  check(text($("ver-have")) === "v1.2.1" && text($("ver-state")) === "Up to date" && !/\.$/.test(text($("up-more"))), "the version and its state are at the bottom left");
   await click("up-check"); await sleep(300);
-  check(!$("upd").classList.contains("hidden") && /1\.3\.0 is out/.test(text($("upd"))), "a new version shows a card on every page");
+  check(!$("upd").classList.contains("hidden") && /1\.3\.0 is out/.test(text($("upd"))), "a new version shows a card on every page"); check(text($("ver-state")) === "Update available", "and the corner says so");
   await click("up-tests"); await sleep(200); check($("up-tests").getAttribute("aria-checked") === "true", "test versions can be switched on");
-  await click(doc.querySelector("#upd .primary")); await sleep(300); check(/Downloading, 40%/.test(text($("upd"))), "Update shows how far the download is");
+  await click(doc.querySelector("#upd .primary")); await sleep(300); check(/Downloading, 40%/.test(text($("upd"))), "Update shows how far the download is"); check(text($("ver-state")) === "Updating…", "and the corner too");
   Object.assign(window.MOCK_UPDATE, { state: "idle", error: "Nothing was changed." }); await sleep(400);
   check(/Nothing was changed/.test(text($("upd"))) && /Try again/.test(text($("upd"))), "a failed update says why and can be tried again");
 

@@ -214,6 +214,9 @@ table.edit input[type=text] { border-color:transparent; background:transparent; 
 #lay-this { margin-top:20px; border-top:1px solid var(--border); padding-top:16px; } #lay-this h3 { font-family:var(--f-display); font-size:18px; font-weight:400; margin:0 0 4px; } #lay-this .opt input[type=text] { width:260px; margin:0; } #lay-this .opt label { margin:0; }
 .layform { background:var(--surface); border-radius:var(--r-card); padding:4px 16px 16px; margin-top:12px; }
 /* ---------- updates ---------- */
+.ver { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:10px; padding:10px 12px 0; border-top:1px solid var(--border); font-size:13px; color:var(--body); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ver button { font:inherit; color:inherit; background:none; border:0; padding:2px 0; cursor:pointer; } .ver button:hover { color:var(--blue); } .ver button:disabled { cursor:default; color:inherit; } .ver button.new { color:var(--blue); font-weight:600; }
+.ver button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; border-radius:2px; }
 .upd { background:var(--paper); border:1px solid var(--blue); border-radius:var(--r-card); padding:12px; margin-bottom:12px; } .upd b { display:block; font-size:14px; font-weight:600; } .upd small { display:block; font-size:13px; color:var(--body); margin:2px 0 10px; } .upd .btn { width:100%; margin-bottom:6px; } .upd .link { font-size:13px; }
 .upd .bar { height:6px; border-radius:3px; background:var(--surface-2); overflow:hidden; } .upd .bar i { display:block; height:100%; background:var(--blue); transition:width .2s; }
 /* ---------- settings ---------- */
@@ -325,6 +328,7 @@ details.adv summary { cursor:pointer; font-size:14px; color:var(--body); }
     <div class="upd hidden" id="upd" role="status"></div>
     <div class="engine"><span><b>Engine</b><small id="engine-t">Off</small></span>
       <button class="switch sm" id="engine" role="switch" aria-checked="false" aria-label="Engine" title="The engine sends what your controllers do to the game"></button></div>
+    <div class="ver"><span id="ver-have"></span><button id="ver-state"></button></div>
   </aside>
 
   <main class="stage" id="stage">
@@ -1428,9 +1432,16 @@ $("f-rebase-ok").onclick = async () => { const f = $("f-preset").value; if (!f) 
 let updSig = "";
 function renderUpdates(s) {
   const u = s.update; if (!u) return;
-  const day = u.checked && new Date(u.checked * 1000), sig = JSON.stringify([u, s.enabled]);
+  const day = u.checked && new Date(u.checked * 1000), recent = day && Date.now() - day < 2 * 864e5, sig = JSON.stringify([u, s.enabled, recent]);
   if (sig === updSig) return; updSig = sig;
   const o = u.offer, busy = u.state === "downloading" || u.state === "starting", what = o ? `${esc(o.version)}${o.test ? " (test version)" : ""}` : "";
+  // bottom left, on every page. "Up to date" only when GitHub said so lately
+  const st = $("ver-state"), looked = day ? `Last looked ${day.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "";
+  $("ver-have").textContent = `v${u.have}`;
+  st.textContent = busy ? "Updating…" : o ? "Update available" : u.state === "checking" ? "Checking…" : u.error ? "Couldn't check" : recent ? "Up to date" : "Check for updates";
+  st.title = busy ? "" : o ? "See it under Settings" : [u.error || looked, "Click to check now"].filter(Boolean).join(". ").replace("..", ".");
+  st.classList.toggle("new", !!o && !busy); st.disabled = u.state !== "idle";
+  st.onclick = () => o ? nav("settings") : call("update_check");
   const box = $("upd"); box.classList.toggle("hidden", !o);
   if (o) box.innerHTML = busy
     ? `<b>Updating to ${what}</b><small>${u.state === "starting" ? "Windows asks for permission. Say yes and Bind Studio comes back by itself." : `Downloading, ${u.progress}%`}</small><div class="bar"><i style="width:${u.state === "starting" ? 100 : u.progress}%"></i></div>`
@@ -1438,7 +1449,7 @@ function renderUpdates(s) {
       + `<button class="btn small primary" data-do="${u.can ? "update_install" : "update_page"}">${u.can ? u.error ? "Try again" : "Update" : "Open the download page"}</button><button class="link" data-do="update_page">What's new</button>`;
   box.querySelectorAll("[data-do]").forEach(b => b.onclick = () => { b.disabled = true; call(b.dataset.do).finally(() => { b.disabled = false; }); });
   $("up-text").textContent = o ? `Version ${o.version} is out. You have ${u.have}.` : day ? `You have the newest version, ${u.have}.` : `You have version ${u.have}.`;
-  $("up-more").textContent = u.state === "checking" ? "Looking…" : u.error || (o ? "The Update button is at the bottom left." : day ? `Last looked ${day.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}.` : "");
+  $("up-more").textContent = u.state === "checking" ? "Looking…" : u.error || (o ? "The Update button is at the bottom left." : looked);
   $("up-check").disabled = u.state !== "idle"; $("up-new").classList.toggle("hidden", !o);
   for (const k of ["auto", "tests"]) $("up-" + k).setAttribute("aria-checked", String(u[k]));
 }

@@ -20,7 +20,7 @@
     profiles: [],
     active: null,
     moved: new Set(),
-    update: { have: "1.2.1", state: "idle", error: null, auto: true, tests: false, checked: 1798774800, can: true, progress: null, offer: null },
+    update: { have: "1.2.1", state: "idle", error: null, auto: true, tests: false, checked: Date.now() / 1000, can: true, progress: null, offer: null },
     maps: {},                 // role -> {rev, spots, photo}
     t: 0,
     functions: {},            // function -> [role, kind, number, dir, half]
