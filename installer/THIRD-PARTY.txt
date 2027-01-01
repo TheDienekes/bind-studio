@@ -2,17 +2,19 @@ Bind Studio bundles or installs the following third-party components.
 
 vJoy 2.1.9.1  -  virtual joystick driver
   Shaul Eizikovich; Windows 10/11 attestation-signed build by jshafer817
-  https://github.com/jshafer817/vJoy  -  MIT licence (see the project for the full text)
+  https://github.com/jshafer817/vJoy  -  MIT licence
 
 HidHide 1.5.x  -  gaming input device firewall (hides the physical sticks from the game)
   Nefarius Software Solutions e.U. (Benjamin Hoeglinger-Stelzer), original author Eric Korff de Gidts
-  https://github.com/nefarius/HidHide  -  BSD-3-Clause licence
+  https://github.com/nefarius/HidHide  -  MIT licence
 
 Microsoft Edge WebView2 Runtime (Evergreen bootstrapper)  -  renders the app window
   https://developer.microsoft.com/microsoft-edge/webview2/  -  Microsoft redistributable terms
 
-Python runtime, pywebview (BSD-3), hidapi / python-hidapi (BSD/GPL/HIDAPI licence triple), PyInstaller bootloader
+Python runtime, pywebview, hidapi (used under its BSD licence), pythonnet and the small packages they need, PyInstaller bootloader
   frozen into BindStudio.exe by PyInstaller
+
+The full licence texts of all of these are in LICENCES.txt, next to this file in an installed copy.
 
 three.js 0.170  -  draws the 3D view
   https://threejs.org  -  MIT licence, Copyright 2010-2024 three.js authors

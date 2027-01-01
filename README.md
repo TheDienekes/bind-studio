@@ -23,7 +23,7 @@ Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and bu
 
 ## Install
 
-Run `BindStudio-Setup-1.2.0.exe`. It brings everything along and leaves alone what you already have:
+Download the newest `BindStudio-Setup` from [Releases](https://github.com/TheDienekes/bind-studio/releases/latest) and run it. It works on Windows 10 and 11 (64-bit), brings everything along and leaves alone what you already have:
 
 - [vJoy](https://github.com/jshafer817/vJoy), the virtual controller the game sees
 - [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice. The installer puts Bind Studio on its allowed list
@@ -65,6 +65,10 @@ The 3D view is in `viewer3d/`. After a change there: `npm install`, then `npm ru
 | `installer/` | the installer |
 
 More detail: [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md).
+
+## Something wrong, or a controller it doesn't know?
+
+[Open an issue](https://github.com/TheDienekes/bind-studio/issues). Say which controller and game you use, and add a screenshot if you can.
 
 ## Licence
 

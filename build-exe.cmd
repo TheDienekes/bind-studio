@@ -16,6 +16,10 @@ if exist assets\icon.ico set ICON=--icon assets\icon.ico
 if not exist assets\icon.ico echo (no assets\icon.ico yet - run: python tools\make_icon.py  for the launcher icon)
 %PY% -m PyInstaller --noconfirm --clean --windowed --name BindStudio %ICON% ^
   --collect-all webview --collect-all hid --hidden-import hid ^
+  --exclude-module PyInstaller --exclude-module setuptools --exclude-module pkg_resources --exclude-module cryptography ^
+  --exclude-module bcrypt --exclude-module jinja2 --exclude-module pyreadline3 --exclude-module readline --exclude-module win32com ^
+  --exclude-module pythoncom --exclude-module pywintypes --exclude-module pywin --exclude-module importlib_metadata --exclude-module packaging ^
+  --exclude-module unittest --exclude-module pefile --exclude-module altgraph ^
   --add-data "bindstudio\ui;bindstudio\ui" ^
   --add-data "bindstudio\studio\index.html;bindstudio\studio" ^
   --add-data "bindstudio\studio\viewer3d.js;bindstudio\studio" ^
@@ -33,6 +37,7 @@ if not exist assets\icon.ico echo (no assets\icon.ico yet - run: python tools\ma
   --add-data "assets\icon.ico;assets" ^
   bindstudio\__main__.py
 if errorlevel 1 (echo build failed & pause & exit /b 1)
+%PY% tools\make-licences.py || (echo licence texts failed & pause & exit /b 1)
 echo.
 echo Built: %~dp0dist\BindStudio\BindStudio.exe   (opens Studio; BindStudio.exe --console for the console)
 echo HidHide: in the app press "Hide sticks from game..." (whitelists this exe, hides the sticks, cloak on).
