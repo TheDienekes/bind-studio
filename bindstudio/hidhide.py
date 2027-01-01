@@ -122,6 +122,24 @@ def instance_paths_for(gaming_json: str, vidpids) -> List[str]:
     return out
 
 
+def instance_of(path) -> str:
+    r"""``\\\\?\\hid#vid_1&pid_2#8&3&0&0000#{...}`` as HidHide writes it: ``HID\\VID_1&PID_2\\8&3&0&0000``."""
+    text = path.decode("utf-8", "replace") if isinstance(path, (bytes, bytearray)) else str(path or "")
+    return "\\".join(text[4:].split("#")[:3]).upper() if text.startswith("\\\\?\\") else ""
+
+
+def hidden_paths(device: dict, hidden: List[str], used_models) -> List[str]:
+    """The entries of HidHide's list that are this controller. ``path`` is set
+    when it is plugged in. Otherwise only its model is known, which says
+    nothing while another one of that model is in use."""
+    if device.get("path"):
+        return [h for h in hidden if h.upper() == instance_of(device["path"])]
+    if (device["vid"], device["pid"]) in used_models:
+        return []
+    model = f"VID_{device['vid']:04X}&PID_{device['pid']:04X}"
+    return [h for h in hidden if model in h.upper()]
+
+
 def models_to_hide(cfg) -> List[tuple]:
     """(vid, pid) of every physical device role in the config - never vJoy."""
     from bindstudio.engine.hid_reader import VELOCITYONE
@@ -166,15 +184,17 @@ def _inverse(cli: str) -> bool:
         return False
 
 
-def status(cfg, cli: Optional[str] = None) -> Dict:
+def status(cfg, cli: Optional[str] = None, ignored=()) -> Dict:
     """What HidHide currently knows, without changing anything.
 
     ``app_listed`` means "this app can see the devices" in either mode: on the
-    allow list (normal) or NOT on the block list (inverse)."""
+    allow list (normal) or NOT on the block list (inverse). ``ignored``: the
+    controllers this app leaves alone ({key, vid, pid, path}); they are never
+    to be hidden, and ``left_hidden`` has the keys of those that still are."""
     cli = cli or find_cli()
     st: Dict = {"installed": cli is not None, "cli": cli, "image": this_process_image(),
                 "frozen": bool(getattr(sys, "frozen", False)), "inverse": False, "blocked": [],
-                "cloak": None, "app_listed": None, "hidden": [], "to_hide": [], "error": None}
+                "cloak": None, "app_listed": None, "hidden": [], "to_hide": [], "left_hidden": [], "error": None}
     if not cli or sys.platform != "win32":
         return st
     try:
@@ -187,13 +207,35 @@ def status(cfg, cli: Optional[str] = None) -> Dict:
             st["blocked"] = [a for a in apps if a.lower().endswith(".exe")]
         st["hidden"] = [d for d in listed(_run(cli, "--dev-list")) if "VID_" in d.upper()]
         gaming = _run(cli, "--dev-gaming")
-        want = instance_paths_for(gaming, models_to_hide(cfg))
+        used = models_to_hide(cfg)
+        want = _without(instance_paths_for(gaming, used), ignored)
+        st["left_hidden"] = [d["key"] for d in ignored if hidden_paths(d, st["hidden"], used)]
         hidden_up = {h.upper() for h in st["hidden"]}
         st["to_hide"] = [p for p in want if p.upper() not in hidden_up]
         st["all_hidden"] = bool(want) and not st["to_hide"]
     except Exception as exc:                       # CLI missing pieces, old version...
         st["error"] = f"{type(exc).__name__}: {exc}"
     return st
+
+
+def _without(paths: List[str], ignored) -> List[str]:
+    skip = {instance_of(d["path"]) for d in ignored if d.get("path")}
+    return [p for p in paths if p.upper() not in skip]
+
+
+def unhide(cfg, device: dict) -> int:
+    """Take one controller off HidHide's list, so games see it again. Returns
+    how many entries went. Everything else on the list stays."""
+    cli = find_cli()
+    if cli is None:
+        return 0
+    find = lambda: hidden_paths(device, listed(_run(cli, "--dev-list")), models_to_hide(cfg))
+    paths = find()
+    if paths:
+        _run_elevated([f'"{cli}" --dev-unhide "{p}"' for p in paths])
+        if find():
+            raise RuntimeError("HidHide still hides it. Open HidHide Configuration Client and untick it there.")
+    return len(paths)
 
 
 def _run_elevated(cmds: List[str]) -> None:
@@ -236,7 +278,7 @@ def for_installer(allow: bool) -> int:
     return 0
 
 
-def run_setup(cfg, dry_run: bool = False) -> Dict:
+def run_setup(cfg, dry_run: bool = False, ignored=()) -> Dict:
     """Whitelist this app, hide every configured physical stick, cloak on.
     One elevated console (one UAC prompt), like vjoysetup."""
     cli = find_cli()
@@ -249,7 +291,7 @@ def run_setup(cfg, dry_run: bool = False) -> Dict:
             "HidHide is not installed (HidHideCLI.exe not found). Install it from "
             "github.com/nefarius/HidHide/releases and run this again.")
     gaming = _run(cli, "--dev-gaming")
-    paths = instance_paths_for(gaming, models_to_hide(cfg))
+    paths = _without(instance_paths_for(gaming, models_to_hide(cfg)), ignored)
     if not paths:
         raise RuntimeError("HidHide lists no connected device matching the configured sticks - "
                            "plug them in (and press Look again under Controllers) first.")
@@ -257,7 +299,7 @@ def run_setup(cfg, dry_run: bool = False) -> Dict:
     self_listed = _is_listed(cli, image)
     cmds = commands(cli, image, paths, inverse=inverse, self_listed=self_listed)
     _run_elevated(cmds)
-    after = status(cfg, cli)
+    after = status(cfg, cli, ignored)
     if after["error"] or not (after["app_listed"] and after["cloak"] and after.get("all_hidden")):
         wrong = (after["error"] or ("Bind Studio is not on its list" if not after["app_listed"] else
                                     "hiding is still switched off" if not after["cloak"] else

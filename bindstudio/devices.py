@@ -100,6 +100,8 @@ class Registry:
     def __init__(self, path: str = REGISTRY_PATH):
         self.path = path
         self.devices: Dict[str, dict] = {}
+        #: Games read Xbox controllers by themselves, so they are left alone unless someone wants one here.
+        self.ignore_xbox = True
         self.load()
 
     # ---- persistence
@@ -108,13 +110,14 @@ class Registry:
             with open(self.path, "r", encoding="utf-8") as fh:
                 data = json.load(fh)
             self.devices = {k: dict(v) for k, v in (data.get("devices") or {}).items()}
+            self.ignore_xbox = bool(data.get("ignore_xbox", True))
         except (OSError, ValueError):
             self.devices = {}
 
     def save(self) -> None:
         os.makedirs(os.path.dirname(self.path), exist_ok=True)
         with replacing(self.path) as fh:
-            json.dump({"devices": self.devices}, fh, indent=2, sort_keys=True)
+            json.dump({"devices": self.devices, "ignore_xbox": self.ignore_xbox}, fh, indent=2, sort_keys=True)
 
     # ---- merging a scan
     def merge(self, seen: List[dict]) -> List[dict]:
@@ -133,6 +136,7 @@ class Registry:
                     "usage": int(d.get("usage", 0)), "first_seen": now, "nickname": "",
                 }
             row["last_seen"] = now
+            row["xinput"] = bool(d.get("xinput"))
             if d.get("product") and not row.get("product"):
                 row["product"] = d["product"]
         self.save()
@@ -152,6 +156,32 @@ class Registry:
     def get(self, key: str) -> Optional[dict]:
         return self.devices.get(key)
 
+    def remember(self, vid: int, pid: int, serial: str, product: str) -> str:
+        """The key of a controller, which gets a row if no scan ever saw it."""
+        key = device_key(vid, pid, serial)
+        if key not in self.devices:
+            self.devices[key] = {"vid": int(vid), "pid": int(pid), "serial": serial, "product": product,
+                                 "manufacturer": "", "usage": 0, "first_seen": _now(), "last_seen": "", "nickname": ""}
+        return key
+
+    def is_ignored(self, row: dict) -> bool:
+        """What someone chose for this controller, else the rule for Xbox ones."""
+        chosen = row.get("ignored")
+        return bool(row.get("xinput")) and self.ignore_xbox if chosen is None else bool(chosen)
+
+    def set_ignored(self, key: str, on: bool) -> None:
+        if key in self.devices:
+            self.devices[key]["ignored"] = bool(on)
+            self.save()
+
+    def set_ignore_xbox(self, on: bool) -> None:
+        """The rule for every Xbox controller; what was chosen for a single one before ends."""
+        self.ignore_xbox = bool(on)
+        for row in self.devices.values():
+            if row.get("xinput"):
+                row.pop("ignored", None)
+        self.save()
+
     def set_nickname(self, key: str, nickname: str) -> None:
         if key in self.devices:
             self.devices[key]["nickname"] = nickname.strip()
@@ -164,6 +194,59 @@ _ROLE_RE = re.compile(r"[^A-Z0-9_]+")
 def role_name(text: str) -> str:
     """'Left throttle' -> 'LEFT_THROTTLE'."""
     return _ROLE_RE.sub("_", str(text).strip().upper()).strip("_")[:24]
+
+
+_ROLE_LINE = re.compile(r'^\s*role\s*=\s*"([^"]+)"')
+
+
+def _block(lines: List[str], header: str, role: str) -> Optional[tuple]:
+    """(first, last + 1) line of the ``header`` block with this role."""
+    for i, line in enumerate(lines):
+        if line.strip() != header:
+            continue
+        end = next((k for k in range(i + 1, len(lines)) if lines[k].strip().startswith("[")), len(lines))
+        if any((m := _ROLE_LINE.match(x)) and m.group(1).upper() == role.upper() for x in lines[i:end]):
+            while end > i + 1 and (not lines[end - 1].strip() or lines[end - 1].strip().startswith("#")):
+                end -= 1                       # those belong to what comes next
+            return i, end
+    return None
+
+
+def _edit(cfg_path: str, change) -> None:
+    with open(cfg_path, "r", encoding="utf-8") as fh:
+        lines = fh.read().split("\n")
+    change(lines)
+    with replacing(cfg_path) as fh:
+        fh.write("\n".join(lines))
+
+
+def remove_role(cfg_path: str, role: str, back: bool = False) -> None:
+    """Take a controller out of use by renaming its table, so that everything
+    about it is still there when it comes back (``back=True``)."""
+    was, now = "[[devices]]", "[[removed_devices]]"
+    if back:
+        was, now = now, was
+
+    def change(lines):
+        at = _block(lines, was, role)
+        if at is None:
+            raise ValueError(f"no such device: {role}")
+        lines[at[0]] = now
+    _edit(cfg_path, change)
+
+
+def forget_removed(cfg_path: str, role: str, labels: bool = False) -> None:
+    """Delete a removed controller for good, because another one takes its
+    job; with ``labels`` also what its buttons were called."""
+    def change(lines):
+        at = _block(lines, "[[removed_devices]]", role)
+        if at:
+            del lines[at[0]:at[1]]
+        head = next((i for i, x in enumerate(lines) if x.strip().upper() == f"[LABELS.{role.upper()}]"), None)
+        if labels and head is not None:
+            end = next((k for k in range(head + 1, len(lines)) if lines[k].strip().startswith("[")), len(lines))
+            del lines[head:end]
+    _edit(cfg_path, change)
 
 
 def add_role_to_config(cfg_path: str, role: str, device: dict, vjoy: int,
