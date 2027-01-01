@@ -41,7 +41,7 @@ Windows may warn that the installer is from an unknown publisher, because it isn
 | Scroll Lock | hide or show |
 | Shift + Scroll Lock | unlock it so you can drag it, or lock it again |
 
-It is an ordinary see-through window. It doesn't touch the game's files, memory or input. The game has to run in borderless or windowed mode. Star Citizen only writes down binds you changed, so a control still on the game's default can be blank: click it in Bind Studio and type a name.
+It is an ordinary see-through window. It doesn't touch the game's files, memory or input. It works in borderless and windowed mode, and in some fullscreen games too, Star Citizen for one. If it doesn't show, switch the game to borderless. Star Citizen only writes down binds you changed, so a control still on the game's default can be blank: click it in Bind Studio and type a name.
 
 ## Build it yourself
 
