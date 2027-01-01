@@ -2530,7 +2530,7 @@ def buttons_check(out_path: str) -> int:
     class Pressed(Api):
         def _no(self, *_a) -> dict:
             return {"ok": False}
-        vjoy_setup = hidhide_setup = hidhide_allow = open_console = open_profile_folder = profile_deploy = _no
+        vjoy_setup = hidhide_setup = hidhide_allow = device_unhide = open_console = open_profile_folder = profile_deploy = _no
 
         def _pick(self, *_a, **_k): return None
         _pick_save = _pick_folder = _pick
