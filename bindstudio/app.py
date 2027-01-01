@@ -1453,6 +1453,9 @@ class Api:
     def boot(self) -> dict:
         """Open sticks, load vJoy, build the router, start the thread."""
         self._started()
+        # first, so that a version that can't start its engine can still be replaced by the next one
+        updated = self._updates.after_update()
+        self._updates.watch()
         try:
             self._open_sticks()
             for role in list(self._sticks):
@@ -1469,8 +1472,6 @@ class Api:
             if self._overlay.settings["on"]:
                 self._overlay_start()
             notices, self._notices = self._notices, []
-            updated = self._updates.after_update()
-            self._updates.watch()
             return {**self.state(), "notices": notices, "updated": updated}
         except Exception:
             return {"error": traceback.format_exc()}

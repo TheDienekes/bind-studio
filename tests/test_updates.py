@@ -39,6 +39,7 @@ class TestVersions(unittest.TestCase):
         self.assertIn(f'#define AppVersion "{app.APP_VERSION}"', read("installer", "BindStudio.iss"))
         info = read("installer", "version.txt")
         self.assertEqual(set(re.findall(r'Version", "([^"]+)"', info)), {plain})
+        self.assertTrue(os.path.isfile(os.path.join(HERE, "docs", "releases", app.APP_VERSION + ".md")), "release notes")
         self.assertEqual(info.count(f"({plain.replace('.', ', ')}, 0)"), 2)
 
 

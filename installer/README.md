@@ -19,10 +19,9 @@ Not yet: code signing (Windows warns about an unsigned installer).
 
 The app offers every published release to the people who have it (`bindstudio/updates.py`), so these have to be right:
 
-1. Set the version in `bindstudio/app.py`, `installer/BindStudio.iss` and `installer/version.txt`. A test checks that they agree.
-2. Build the installer, or take it from the "Installer" run on GitHub.
-3. Make a release with the tag `v1.4.0` and attach `BindStudio-Setup-1.4.0.exe`. Don't rename the file, or nobody is offered it.
-4. For a test version, use `1.4.0-beta.1` and tick "Set as a pre-release". Only people who switched on test versions get it.
+1. Set the version in `bindstudio/app.py`, `installer/BindStudio.iss` and `installer/version.txt`, and write `docs/releases/<version>.md`. A test checks that they agree. A test version is called `1.4.0-beta.1`.
+2. Merge it to main. GitHub tests it, builds the installer, lets an older version update itself to it, and puts a draft on the [Releases](https://github.com/TheDienekes/bind-studio/releases) page with the installer attached. Only the owner sees a draft.
+3. Open the draft, read it and press **Publish release**. From then on the app offers it. Don't rename the installer or the tag, or nobody is offered it. Test versions only go to people who switched them on.
 
 To take a bad version back, delete the release or turn it into a draft: it is no longer offered. People who have it already need a newer version.
 

@@ -1,8 +1,11 @@
 # Tests, builds the installer on Windows, and lets an older version update itself to it.
-# It never publishes anything: the installer is attached to the run.
+# A new version on main also becomes a draft release. Nobody sees a draft: it only
+# reaches people, and the Update button in their app, when it is published on GitHub.
 name: Installer
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -65,7 +68,12 @@ jobs:
         shell: pwsh
         run: |
           # the drivers have nothing to do with this: pretend they are there
-          New-Item -ItemType File -Force "$env:ProgramFiles\vJoy\x64\vJoyInterface.dll" | Out-Null
+          # (with a DLL that loads and says "not enabled": on a broken one Windows shows a message box and the app waits for it)
+          New-Item -ItemType Directory -Force "$env:ProgramFiles\vJoy\x64" | Out-Null
+          $names = Select-String -Path bindstudio\engine\vjoy_out.py -Pattern '(?:\bd|_dll)\.([A-Za-z]+)' -AllMatches | ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique -CaseSensitive
+          $names | ForEach-Object { "__declspec(dllexport) int $_(void) { return 0; }" } | Set-Content stub.c
+          gcc -m64 -shared -o "$env:ProgramFiles\vJoy\x64\vJoyInterface.dll" stub.c
+          if ($LASTEXITCODE) { exit 1 }
           New-Item -Force "HKLM:\SOFTWARE\Classes\Installer\Dependencies\NSS.Drivers.HidHide.x64" | Out-Null
           pip install --quiet pillow
           python tools\update-test.py run (Get-ChildItem older\*.exe).FullName (Get-ChildItem installer\BindStudio-Setup-*.exe).FullName
@@ -76,3 +84,33 @@ jobs:
           name: update-failed
           path: update-failed.png
           retention-days: 7
+  draft:
+    if: github.event_name == 'push'
+    needs: [tests, update]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: installer
+          path: out
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^APP_VERSION = "\(.*\)"$/\1/p' bindstudio/app.py)
+          tag="v$version"; setup="out/BindStudio-Setup-$version.exe"; notes="docs/releases/$version.md"
+          test -f "$setup"; test -f "$notes"
+          state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$state" = false ]; then echo "$tag is published already; nothing to do"; exit 0; fi
+          test_version=false; case "$version" in *-*) test_version=true;; esac
+          if [ "$state" = none ]; then
+            gh release create "$tag" "$setup" --draft --prerelease="$test_version" --target "$GITHUB_SHA" --title "Bind Studio $version" --notes-file "$notes"
+          else
+            gh release upload "$tag" "$setup" --clobber
+            gh release edit "$tag" --draft --prerelease="$test_version" --target "$GITHUB_SHA" --title "Bind Studio $version" --notes-file "$notes"
+          fi
