@@ -187,7 +187,7 @@ DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 #: which id is which hand in DEFAULT_PROFILE
 STARTER_DEVICES = os.path.join(ROOT, "examples", "devices.json")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.3.2"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
