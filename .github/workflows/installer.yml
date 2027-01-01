@@ -7,9 +7,22 @@ on:
 permissions:
   contents: read
 jobs:
-  build:
+  tests:
     runs-on: windows-2022
-    timeout-minutes: 45
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python run_tests.py
+  build:
+    strategy:
+      matrix:
+        which: [installer, older]
+    runs-on: windows-2022
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,31 +31,35 @@ jobs:
       - name: Inno Setup
         shell: pwsh
         run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
-      - run: pip install -r requirements.txt
-      - run: python run_tests.py
+      - name: Make the source an older version
+        if: matrix.which == 'older'
+        run: python tools\update-test.py old
       - name: Build the installer
         shell: cmd
         run: build-installer.cmd < nul
-      - name: Keep it
+      - run: Get-FileHash dist\BindStudio-Setup-*.exe | Format-List
         shell: pwsh
-        run: |
-          New-Item -ItemType Directory out | Out-Null
-          Copy-Item dist\BindStudio-Setup-*.exe out\
-          Get-FileHash out\*.exe | Format-List
       - uses: actions/upload-artifact@v4
         with:
-          name: installer
-          path: out/
-      - name: Build an older version
-        shell: cmd
-        run: |
-          python tools\update-test.py old
-          build-installer.cmd < nul
-      - name: Let it update itself
+          name: ${{ matrix.which }}
+          path: dist/BindStudio-Setup-*.exe
+          # the older one asks this PC for updates instead of GitHub: only for the test
+          retention-days: ${{ matrix.which == 'older' && 1 || 30 }}
+  update:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+      - name: Let the older version update itself
         shell: pwsh
         run: |
           # the drivers have nothing to do with this: pretend they are there
           New-Item -ItemType File -Force "$env:ProgramFiles\vJoy\x64\vJoyInterface.dll" | Out-Null
           New-Item -Force "HKLM:\SOFTWARE\Classes\Installer\Dependencies\NSS.Drivers.HidHide.x64" | Out-Null
-          python tools\update-test.py run (Resolve-Path dist\BindStudio-Setup-1.2.9.exe) (Get-ChildItem out\*.exe).FullName
+          python tools\update-test.py run (Get-ChildItem older\*.exe).FullName (Get-ChildItem installer\BindStudio-Setup-*.exe).FullName
           if ($LASTEXITCODE) { exit 1 }

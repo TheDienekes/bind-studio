@@ -85,7 +85,7 @@ def run(old_setup, new_setup):
     finally:
         print(open(report).read() if os.path.exists(report) else "no report")
         log = os.path.join(DATA, "updates", "install.log")
-        print("".join(open(log, encoding="utf-8", errors="replace").readlines()[-60:]) if os.path.exists(log) else "no installer log")
+        print("".join(open(log, encoding="utf-8-sig", errors="replace").readlines()[-60:]) if os.path.exists(log) else "no installer log")
     settings, until = os.path.join(DATA, "updates", "settings.json"), time.time() + 240
     while time.time() < until:                 # the new app takes "installing" out once its page is up
         try:
@@ -109,4 +109,5 @@ def run(old_setup, new_setup):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     old() if sys.argv[1] == "old" else run(*sys.argv[2:4])
