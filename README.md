@@ -14,6 +14,7 @@ Bind Studio is a Windows app for flight sticks, throttles, wheels, pedals and bu
 - **Overlay.** Your button names on top of the game, lighting up as you press. Change the size, colours, transparency and place.
 - **3D view.** A model of your stick with every name on it. It moves when yours does. (Turtle Beach VelocityOne Flightstick so far.)
 - **Any game.** Make a layout for each game: pick one Bind Studio found on your PC, or type any name. Copy, rename, share as a file.
+- **Leaves alone what you don't want.** Ignore any controller, or remove one you added: games then see it directly again, and its buttons are kept in case it comes back. Xbox controllers are ignored from the start, because most games read them by themselves. One switch lets them in.
 - **One place for your controllers.** See them in 3D, on a photo or as a list. Press a button and it shows what that button does, so you can change it.
 - **Elite Dangerous.** Bind Studio writes its binds. Change binds in the app and save them to the game.
 - **Star Citizen.** Reads your binds to name every button. It never writes to the game's files.
@@ -29,6 +30,8 @@ Download the newest `BindStudio-Setup` from [Releases](https://github.com/TheDie
 - [HidHide](https://github.com/nefarius/HidHide), which hides the real sticks so the game doesn't see them twice. The installer puts Bind Studio on its allowed list
 - Microsoft's WebView2, which draws the window
 
+Bind Studio looks for a new version once a day and shows an Update button when there is one. Nothing is installed until you press it. It checks the download against the checksum on GitHub, and your layouts stay. You can switch the looking off, or ask for test versions, under Settings. Version 1.2.1 and older can't do this, so get the newer one by hand once.
+
 Windows may warn that the installer is from an unknown publisher, because it isn't signed. Your layouts live in `%LOCALAPPDATA%\BindStudio` and stay there if you uninstall.
 
 ## The overlay
@@ -38,7 +41,7 @@ Windows may warn that the installer is from an unknown publisher, because it isn
 | Scroll Lock | hide or show |
 | Shift + Scroll Lock | unlock it so you can drag it, or lock it again |
 
-It is an ordinary see-through window. It doesn't touch the game's files, memory or input. The game has to run in borderless or windowed mode. Star Citizen only writes down binds you changed, so a control still on the game's default can be blank: click it in Bind Studio and type a name.
+It is an ordinary see-through window. It doesn't touch the game's files, memory or input. It works in borderless and windowed mode, and in some fullscreen games too, Star Citizen for one. If it doesn't show, switch the game to borderless. Star Citizen only writes down binds you changed, so a control still on the game's default can be blank: click it in Bind Studio and type a name.
 
 ## Build it yourself
 

@@ -150,9 +150,10 @@ from bindstudio.engine.vjoy_out import VJoy, VJoyError  # noqa: E402
 from bindstudio.engine import editor  # noqa: E402
 from bindstudio import games as game_list  # noqa: E402
 from bindstudio.profiles import GAMES, OTHER, ProfileError, ProfileStore  # noqa: E402
-from bindstudio.devices import Registry, add_role_to_config, class_of, role_name, role_word, title_of, ROLE_WORDS  # noqa: E402
+from bindstudio.devices import Registry, add_role_to_config, class_of, device_key, forget_removed, remove_role, role_name, role_word, title_of, ROLE_WORDS  # noqa: E402
 from bindstudio import devicemap, known  # noqa: E402
 from bindstudio import overlay as overlay_files, starcitizen  # noqa: E402
+from bindstudio import updates  # noqa: E402
 from bindstudio.share import _labels_for  # noqa: E402
 from hosas import names  # noqa: E402
 
@@ -186,7 +187,7 @@ DEFAULT_BINDS = os.path.join(ROOT, "examples", "HOSAS.3.0.binds")
 #: which id is which hand in DEFAULT_PROFILE
 STARTER_DEVICES = os.path.join(ROOT, "examples", "devices.json")
 PROFILES_DIR = os.path.join(ROOT, "profiles")
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 #: Name of the profile created from the examples on first run. "HOSAS" keeps
 #: the binds file called HOSAS.3.0.binds - the preset Elite already knows.
 FIRST_PROFILE = "HOSAS"
@@ -235,7 +236,7 @@ class Api:
         self._scratch: Optional[ReportLayout] = None
         self._maps = devicemap.Maps(os.path.join(ROOT, "bindstudio", "devices", "maps"))
         self._registry = Registry(os.path.join(ROOT, "bindstudio", "devices", "registry.json"))
-        self._devices_cache: list = []
+        self._plugged: set = set()          # keys of the last scan
         self._watcher = None                # Watcher while the naming screen is open
         self._store = ProfileStore(PROFILES_DIR)
         self._profile = None
@@ -248,6 +249,7 @@ class Api:
         self._window = None
         self._started = lambda: None        # the page is up; studio.main() stops its watch on the start
         self._restart_args: list = []
+        self._updates = updates.Updates(ROOT, APP_VERSION, self._close_for_update)
         self._capture_base = None
         self._last_flips = []
         self._lock = threading.Lock()
@@ -970,7 +972,7 @@ class Api:
         """Is HidHide installed, are we whitelisted, are the sticks hidden?"""
         try:
             from bindstudio import hidhide
-            return hidhide.status(self._cfg)
+            return hidhide.status(self._cfg, ignored=self._ignored())
         except Exception as exc:
             return {"error": _say(exc)}
 
@@ -979,7 +981,7 @@ class Api:
         on - one UAC prompt. Replaces the manual HidHide UI steps."""
         try:
             from bindstudio import hidhide
-            return {"ok": True, **hidhide.run_setup(self._cfg)}
+            return {"ok": True, **hidhide.run_setup(self._cfg, ignored=self._ignored())}
         except Exception as exc:
             return {"error": str(exc)}
 
@@ -1087,18 +1089,32 @@ class Api:
         """Every game controller visible now, merged into the registry."""
         try:
             try:
-                seen = enumerate_controllers(self._named())
+                seen = enumerate_controllers(self._known_ids())
             except HidError as exc:
                 return {"error": str(exc)}
-            rows = self._registry.merge(seen)
-            self._devices_cache = self._decorate_devices(rows)
-            return {"ok": True, "devices": self._devices_cache}
+            self._plugged = {r["key"] for r in self._registry.merge(seen) if r["present"]}
+            return {"ok": True, "devices": self.devices()["devices"]}
         except Exception as exc:
             return {"error": _say(exc)}
 
     def _named(self) -> dict:
         """The controllers that have a role: (vid, pid, serial) -> role."""
         return {(*self._ids(d), d.serial): d.role for d in self._cfg.devices}
+
+    def _known_ids(self) -> set:
+        """Ids that must stay as they are: controllers with a role, and those someone chose about."""
+        return set(self._named()) | {(r["vid"], r["pid"], r.get("serial", "")) for r in self._registry.devices.values() if "ignored" in r}
+
+    def _ignored(self) -> list:
+        """The controllers this app leaves alone: {key, vid, pid, path}, path only when plugged in."""
+        rows = [r for r in self.devices()["devices"] if r["ignored"]]
+        if not rows:
+            return []
+        try:
+            paths = {device_key(c["vid"], c["pid"], c["serial"]): c["path"] for c in enumerate_controllers(self._known_ids())}
+        except HidError:
+            paths = {}
+        return [{"key": r["key"], "vid": r["vid"], "pid": r["pid"], "path": paths.get(r["key"])} for r in rows]
 
     def _decorate_devices(self, rows: list) -> list:
         from bindstudio.engine.hid_reader import is_virtual
@@ -1108,15 +1124,85 @@ class Api:
             if is_virtual(r.get("vid", 0), r.get("pid", 0)):     # our own vJoy devices, remembered by an older scan
                 continue
             role = by_id.get((r.get("vid", 0), r.get("pid", 0), r.get("serial", "")))
-            out.append({**r, "role": role, "role_word": role_word(role) if role else None, "path": None})
+            out.append({**r, "role": role, "role_word": role_word(role) if role else None, "path": None,
+                        "xinput": bool(r.get("xinput")), "ignored": not role and self._registry.is_ignored(r)})
         return out
 
     def devices(self) -> dict:
-        if not self._devices_cache:
-            self._devices_cache = self._decorate_devices(self._registry.rows())
         used = [self._cfg.vjoy_for_role(d.role) for d in self._cfg.devices]
-        return {"devices": self._devices_cache, "roles": [d.role for d in self._cfg.devices],
-                "next_vjoy": (max(used) + 1) if used else 1}
+        return {"devices": self._decorate_devices(self._registry.rows(self._plugged)), "roles": [d.role for d in self._cfg.devices],
+                "next_vjoy": (max(used) + 1) if used else 1, "ignore_xbox": self._registry.ignore_xbox}
+
+    def device_ignore(self, key: str, on: bool = True) -> dict:
+        """Leave a controller alone: it is not offered, watched or hidden. Or use it after all."""
+        try:
+            row = next((r for r in self.devices()["devices"] if r["key"] == key), None)
+            if row is None:
+                return {"error": "That controller is not known here. Press Look again first."}
+            if on and row["role"]:
+                return {"error": f"It is your {row['role_word']}. Remove it under Controllers first."}
+            self._registry.set_ignored(key, bool(on))
+            return self.devices()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def devices_ignore_xbox(self, on: bool) -> dict:
+        """Leave every Xbox controller alone, or offer them like any other."""
+        try:
+            self._registry.set_ignore_xbox(bool(on))
+            return self.devices()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def device_remove(self, role: str) -> dict:
+        """Take a controller out of use. What it was taught and what its buttons
+        do in the layouts is kept for when it comes back; until then it is
+        ignored. ``key`` in the answer is for device_unhide()."""
+        try:
+            dev = self._device(role)
+            if self._calibrating_role == role:
+                return {"error": "It is being taught right now. Finish or cancel that first."}
+            path = self._config_path or os.path.join(ROOT, "hosas.toml")
+            word, was_on = role_word(role), bool(self._router and self._router.enabled)
+            if self._router:
+                self._router.toggle(False)
+            remove_role(path, role)
+            self._cfg = load_config(self._config_path)
+            _keep_settings(path, self._cfg)
+            key = self._registry.remember(*self._ids(dev), dev.serial, dev.name)
+            self._registry.set_ignored(key, True)
+            stick = self._sticks.pop(role, None)
+            self._layouts.pop(role, None)
+            self._stick_errors.pop(role, None)
+            self._fit_router()
+            if stick is not None:
+                stick.close()
+            self._rebuild_vjoys()
+            self._load_routes(self._profile_path)
+            if was_on and self._cfg.devices:
+                self._router.toggle(True)
+            return {**self.state(), "ok": True, "key": key, "note": f"{word[:1].upper() + word[1:]} removed. Its buttons are kept in case you add it again."}
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def device_unhide(self, key: str) -> dict:
+        """Take an ignored controller off HidHide's list, so games see it again."""
+        try:
+            from bindstudio import hidhide
+            dev = next((d for d in self._ignored() if d["key"] == key), None)
+            if dev is None:
+                return {"error": "Only a controller that Bind Studio ignores can be shown to games again."}
+            return {"ok": True, "shown": hidhide.unhide(self._cfg, dev)}
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def _fit_router(self) -> None:
+        """The router follows the controllers after one came or went."""
+        if self._router:
+            from bindstudio.engine.router import StickState
+            self._router.state = {r: self._router.state.get(r) or StickState() for r in self._sticks}
+            self._router.sticks = self._sticks
+            self._router.layouts = dict(self._layouts)
 
     def devices_watch(self, on: bool) -> dict:
         """Naming screen: watch every visible controller so 'wiggle the one in
@@ -1128,10 +1214,11 @@ class Api:
                 self._watcher = None
             if not on:
                 return {"ok": True, "watching": 0}
-            seen = enumerate_controllers(self._named())
-            from bindstudio.devices import device_key
+            left_alone = {r["key"] for r in self.devices()["devices"] if r["ignored"]}
+            seen = enumerate_controllers(self._known_ids())
             for c in seen:
                 c["key"] = device_key(c["vid"], c["pid"], c["serial"])
+            seen = [c for c in seen if c["key"] not in left_alone]
             self._watcher = Watcher().open(seen)
             return {"ok": True, "watching": len(self._watcher._devs), "errors": self._watcher.errors}
         except Exception as exc:
@@ -1154,7 +1241,6 @@ class Api:
     def device_nickname(self, key: str, nickname: str) -> dict:
         try:
             self._registry.set_nickname(key, nickname)
-            self._devices_cache = []
             return self.devices()
         except Exception as exc:
             return {"error": _say(exc)}
@@ -1168,6 +1254,10 @@ class Api:
             if dev is None:
                 return {"error": f"unknown device {key} — Scan first"}
             used = [self._cfg.vjoy_for_role(d.role) for d in self._cfg.devices]
+            # a removed controller had this job: its place in the layouts, and its virtual controller, go on
+            before = next((d for d in self._cfg.removed if d.role == role_name(role)), None)
+            if before and not vjoy and (before.vjoy or self._cfg.vjoy_device_id) not in used:
+                vjoy = before.vjoy or self._cfg.vjoy_device_id
             vjoy = int(vjoy or ((max(used) + 1) if used else 1))     # first device -> vJoy 1
             if vjoy > 16:
                 return {"error": "vJoy stops at 16 virtual controllers, and each of your controllers uses one."}
@@ -1176,7 +1266,15 @@ class Api:
             # pedals have a few axes and no buttons, a button box the reverse.
             klass = class_of(dev["vid"], dev["pid"], dev.get("product", ""), dev.get("manufacturer", ""), dev.get("usage", 0))
             caps = self._caps_from_device(dev) or CAPS_BY_CLASS.get(klass, CAPS_BY_CLASS["other"])
-            add_role_to_config(cfg_path, role, dev, vjoy, **caps)
+            if before and (*self._ids(before), before.serial) == (dev["vid"], dev["pid"], dev.get("serial", "")):
+                remove_role(cfg_path, before.role, back=True)
+                from hosas import config as hosas_config
+                hosas_config.set_vjoy_per_stick(cfg_path, {before.role: vjoy})
+            else:
+                if before:
+                    self._replace_removed(cfg_path, before, dev)
+                add_role_to_config(cfg_path, role, dev, vjoy, guid=before.guid if before else None, **caps)
+            self._registry.set_ignored(key, False)
             self._cfg = load_config(self._config_path)
             # Elite merges vJoy devices with identical capabilities into one.
             # Give every device after the first its own button count (31, 30, ...)
@@ -1193,14 +1291,10 @@ class Api:
             self._open_sticks()
             knows = self._read_from_device(role_name(role))
             self._rebuild_vjoys()
-            if self._router:
-                self._router.sticks = self._sticks
-                self._router.state = {r: self._router.state.get(r) or __import__("bindstudio.engine.router", fromlist=["StickState"]).StickState()
-                                      for r in self._sticks}
-                self._router.layouts = dict(self._layouts)
-                if was_on:
-                    self._router.toggle(True)
-            self._devices_cache = []
+            self._load_routes(self._profile_path)
+            self._fit_router()
+            if self._router and was_on:
+                self._router.toggle(True)
             st = self.state()
             st["ok"] = True
             st["note"] = (f"{role_name(role)} added → vJoy {vjoy} (enable device {vjoy} in vJoyConf if it does "
@@ -1209,6 +1303,16 @@ class Api:
             return st
         except Exception as exc:
             return {"error": _say(exc)}
+
+    def _replace_removed(self, cfg_path: str, before, dev: dict) -> None:
+        """Another controller takes the job of a removed one. Of the same model
+        it also takes what that one was taught; of another model that is set aside."""
+        other = self._ids(before) != (dev["vid"], dev["pid"])
+        if other:
+            shutil.copyfile(cfg_path, cfg_path + ".bak")
+            if os.path.isfile(layout_path_for(before.role)):
+                os.replace(layout_path_for(before.role), layout_path_for(before.role) + ".bak")
+        forget_removed(cfg_path, before.role, labels=other)
 
     @staticmethod
     def _caps_from_device(dev: dict) -> Optional[dict]:
@@ -1349,6 +1453,9 @@ class Api:
     def boot(self) -> dict:
         """Open sticks, load vJoy, build the router, start the thread."""
         self._started()
+        # first, so that a version that can't start its engine can still be replaced by the next one
+        updated = self._updates.after_update()
+        self._updates.watch()
         try:
             self._open_sticks()
             for role in list(self._sticks):
@@ -1365,7 +1472,7 @@ class Api:
             if self._overlay.settings["on"]:
                 self._overlay_start()
             notices, self._notices = self._notices, []
-            return {**self.state(), "notices": notices}
+            return {**self.state(), "notices": notices, "updated": updated}
         except Exception:
             return {"error": traceback.format_exc()}
 
@@ -1424,6 +1531,7 @@ class Api:
             return {"error": traceback.format_exc()}
 
     def shutdown(self) -> None:
+        self._updates.stop()
         self._overlay_stop.set()
         self._overlay.stop()
         if self._router:
@@ -1597,6 +1705,42 @@ class Api:
         subprocess.Popen([sys.executable, *self._restart_args], env=env, close_fds=True)
         os._exit(0)
 
+    # ------------------------------------------------------------ updates
+
+    def update_check(self) -> dict:
+        self._updates.check()
+        return self.state()
+
+    def update_set(self, patch: dict) -> dict:
+        """auto: look for new versions by itself. tests: offer test versions too."""
+        try:
+            self._updates.change(patch if isinstance(patch, dict) else {})
+            return self.state()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def update_install(self) -> dict:
+        try:
+            self._updates.install()
+            return self.state()
+        except Exception as exc:
+            return {"error": _say(exc)}
+
+    def update_page(self) -> dict:
+        """What's new, in the browser."""
+        import webbrowser
+        offer = self._updates.view()["offer"]
+        webbrowser.open(offer["page"] if offer else updates.REPO + "/releases")
+        return {"ok": True}
+
+    def _close_for_update(self) -> None:
+        """The installer is running and waits for this app to go away. The
+        mutex it watches (studio/single.py) goes with the process, not before."""
+        try:
+            self.shutdown()
+        finally:
+            os._exit(0)
+
     def save_picture(self, data_url: str) -> dict:
         """The 3D view's picture, saved where the user says."""
         import base64
@@ -1623,6 +1767,9 @@ class Api:
                 raise
             self._mend_routing(path)
             self._routes = routes_from_profile(path, self._cfg)
+        here = {d.role for d in self._cfg.devices}
+        gone = {d.role for d in self._cfg.removed} - here      # kept in the file, not played
+        self._routes = [r for r in self._routes if r.role not in gone]
         self._profile_path = path
         if self._router:
             self._router.set_routes(self._routes)
@@ -1940,6 +2087,7 @@ class Api:
         return {
             **snap,
             "version": APP_VERSION,
+            "update": self._updates.view(),
             "profile": self._profile_path,
             "binds": self._binds_path,
             **self._profile_state(),
@@ -2425,7 +2573,8 @@ def buttons_check(out_path: str) -> int:
     class Pressed(Api):
         def _no(self, *_a) -> dict:
             return {"ok": False}
-        vjoy_setup = hidhide_setup = hidhide_allow = open_console = open_profile_folder = profile_deploy = _no
+        vjoy_setup = hidhide_setup = hidhide_allow = device_unhide = open_console = open_profile_folder = profile_deploy = _no
+        update_check = update_install = update_page = _no
 
         def _pick(self, *_a, **_k): return None
         _pick_save = _pick_folder = _pick
@@ -2503,6 +2652,9 @@ def main(argv=None) -> int:
     if "--check-start" in args:
         from bindstudio.studio import main as studio_main
         return studio_main(*args[args.index("--check-start") + 1:][:2])
+    if "--check-update" in args:
+        from bindstudio.studio import main as studio_main
+        return studio_main(args[args.index("--check-update") + 1], update=True)
     if "--check-buttons" in args:
         return buttons_check(args[args.index("--check-buttons") + 1])
     if "--check-window" in args:

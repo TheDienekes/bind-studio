@@ -33,7 +33,7 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   console.log("screen 1 — found");
   check(!$("setup").classList.contains("hidden") && step() === 1, "opens on setup step 1 (fresh PC)");
   check(doc.querySelectorAll("#s1-list .dev").length === 2, "lists the 2 plugged-in controllers");
-  const devs = (await window.pywebview.api.devices()).devices;
+  const devs = window.__mock.devs;
   devs.forEach(d => { d.was = d.present; d.present = false; }); await click("s1-scan"); await sleep(200);
   check(!!$("s1-allow"), "hidden controllers: offers to let the app see them");
   devs[0].present = true; const askHide = window.pywebview.api.hidhide_status, hidden = await askHide(); window.pywebview.api.hidhide_status = async () => ({ ...hidden, cloak: true, hidden: ["HID\\VID_10F5&PID_7055\\2"], app_listed: devs[1].present });
@@ -41,6 +41,11 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   await click("s1-allow"); await sleep(300);
   check(doc.querySelectorAll("#s1-list .dev").length === 2 && !$("s1-allow"), "and finds them after that");
   check(!$("s1-next").disabled, "Continue enabled");
+  check(/Xbox controller/.test(text($("s1-ignored"))), "the Xbox controller is listed as ignored");
+  await click(doc.querySelector("#s1-ignored [data-use]")); await sleep(300);
+  check(doc.querySelectorAll("#s1-list .dev").length === 3 && $("s1-ignored").classList.contains("hidden"), "Use it brings it in");
+  await click(doc.querySelector('#s1-list [data-ignore^="045e"]')); await sleep(300);
+  check(doc.querySelectorAll("#s1-list .dev").length === 2 && /Xbox/.test(text($("s1-ignored"))), "Ignore puts it back");
   await wiggle("wiggle A");
   await click("s1-next");
 
@@ -48,6 +53,7 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   check(step() === 2, "on step 2");
   check(/left hand/.test(text($("s2-h"))), "asks for the left hand first");
   check($("s2-yes").disabled, "That's it disabled until something moves");
+  check(doc.querySelectorAll("#s2-list .dev").length === 2 && $("s2-skip").disabled, "ignored ones are not asked about; Ignore waits for a pick");
   await wiggle("wiggle B", 500);
   check(!$("s2-yes").disabled, "That's it enabled after B moved");
   await click("s2-yes"); await sleep(300);
@@ -209,6 +215,25 @@ const viewOn = () => [...doc.querySelectorAll("#stage .view")].find(v => v.class
   check(lean({ 2: -1 }).x < 0 && lean({ 2: 1 }).x > 0, "3D: pushing the stick forward (the low end) tips the model away, pulling tips it back");
   check(lean({ 2: 1 }, [2]).x < 0, "3D: still right when the layout counts that axis the other way round");
   check(lean({ 1: 1 }).z < 0 && lean({ 3: 1 }).y < 0 && lean({ 6: 1 }).lever(6) < 0, "3D: right is right, clockwise is clockwise, a lever pushed up goes up");
+
+  console.log("updates");
+  await page("settings");
+  check($("upd").classList.contains("hidden") && /newest version, 1\.2\.1/.test(text($("up-text"))), "nothing new: no card, and Settings says so");
+  await click("up-check"); await sleep(300);
+  check(!$("upd").classList.contains("hidden") && /1\.3\.0 is out/.test(text($("upd"))), "a new version shows a card on every page");
+  await click("up-tests"); await sleep(200); check($("up-tests").getAttribute("aria-checked") === "true", "test versions can be switched on");
+  await click(doc.querySelector("#upd .primary")); await sleep(300); check(/Downloading, 40%/.test(text($("upd"))), "Update shows how far the download is");
+  Object.assign(window.MOCK_UPDATE, { state: "idle", error: "Nothing was changed." }); await sleep(400);
+  check(/Nothing was changed/.test(text($("upd"))) && /Try again/.test(text($("upd"))), "a failed update says why and can be tried again");
+
+  console.log("remove a controller");
+  await page("controllers", "list"); await click("insp-back"); window.confirm = () => true;
+  const before = doc.querySelectorAll("#devrows .devrow").length;
+  await click("ignore-xbox"); check(window.__mock.ignoreXbox === false && $("ignore-xbox").getAttribute("aria-checked") === "false" && !/Xbox/.test(text($("dev-ignored"))), "Xbox controllers can be let in");
+  await click("ignore-xbox"); check(window.__mock.ignoreXbox === true && /Xbox/.test(text($("dev-ignored"))), "and ignored again");
+  await click(doc.querySelector("#devrows [data-remove]")); await sleep(700);
+  check(doc.querySelectorAll("#devrows .devrow").length === before - 1 && /VelocityOne/.test(text($("dev-ignored"))), "Remove takes it off the list and under Ignored");
+  check(!!window.__mock.unhidden, "and asks HidHide to show it to games again");
 
   console.log("theme + set up again");
   $("theme").value = "dark"; $("theme").dispatchEvent(new window.Event("change"));

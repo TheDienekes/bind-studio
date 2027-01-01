@@ -61,6 +61,8 @@ class Config:
     elite_button_limit: int = ELITE_BUTTON_LIMIT
     vjoy_aliases: tuple = DEFAULT_VJOY_ALIASES
     devices: list = field(default_factory=list)
+    #: Controllers taken out of use. Layouts still name them, so their ids stay known.
+    removed: list = field(default_factory=list)
     #: vJoy devices as Gremlin lists them in <devices>: [(guid, name), ...]
     vjoy_devices: list = field(default_factory=list)
     labels: dict = field(default_factory=dict)  # (role, type, id) -> name
@@ -120,7 +122,7 @@ class Config:
         role = (role or "").strip()
         if "-" in role:  # already a GUID
             return role
-        for dev in self.devices:
+        for dev in self.devices + self.removed:
             if dev.role.upper() == role.upper():
                 return dev.guid
         return None
@@ -128,14 +130,14 @@ class Config:
     def device_table(self) -> dict:
         """The <devices> block for a generated profile: physical then vJoy."""
         out = {}
-        for dev in self.devices:
+        for dev in self.removed + self.devices:
             out[dev.guid] = dev.name or "Unknown device"
         for guid, name in self.vjoy_devices:
             out[guid] = name
         return out
 
     def device_for(self, guid: str) -> DeviceSpec:
-        for dev in self.devices:
+        for dev in self.devices + self.removed:
             if dev.guid.lower() == (guid or "").lower():
                 return dev
         return DeviceSpec(
@@ -210,8 +212,9 @@ def load(path: Optional[str]) -> Config:
     if aliases:
         cfg.vjoy_aliases = tuple(a.strip().lower() for a in aliases)
 
-    for entry in data.get("devices", []):
-        cfg.devices.append(
+    for entry, where in ([(e, cfg.devices) for e in data.get("devices", [])]
+                         + [(e, cfg.removed) for e in data.get("removed_devices", [])]):
+        where.append(
             DeviceSpec(
                 role=str(entry.get("role", "?")).upper(),
                 guid=str(entry.get("guid", "")),

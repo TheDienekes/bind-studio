@@ -36,6 +36,7 @@ viewer3d/node_modules/
 
 # what the app learns about you stays on your PC
 profiles/
+updates/
 bindstudio/devices/registry.json
 bindstudio/layouts/velocityone-*.json
 overlay/*.json
