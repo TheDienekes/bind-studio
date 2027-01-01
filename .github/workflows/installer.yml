@@ -67,5 +67,12 @@ jobs:
           # the drivers have nothing to do with this: pretend they are there
           New-Item -ItemType File -Force "$env:ProgramFiles\vJoy\x64\vJoyInterface.dll" | Out-Null
           New-Item -Force "HKLM:\SOFTWARE\Classes\Installer\Dependencies\NSS.Drivers.HidHide.x64" | Out-Null
+          pip install --quiet pillow
           python tools\update-test.py run (Get-ChildItem older\*.exe).FullName (Get-ChildItem installer\BindStudio-Setup-*.exe).FullName
           if ($LASTEXITCODE) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: update-failed
+          path: update-failed.png
+          retention-days: 7

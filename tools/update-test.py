@@ -56,6 +56,26 @@ def tree(folder):
     return found
 
 
+def what_is_wrong(log):
+    """What the new version is doing instead of working."""
+    def say(title, command):
+        out = subprocess.run(["powershell", "-NoProfile", "-Command", command], capture_output=True, text=True, timeout=60)
+        print(f"--- {title}\n{out.stdout}{out.stderr}")
+    say("processes", "Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'BindStudio|msedgewebview2|Setup' } | "
+                     "Format-List ProcessId, ParentProcessId, CreationDate, Name, CommandLine")
+    say("windows", "Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, MainWindowTitle, Responding -AutoSize")
+    for name, path in (("start-problem.txt", os.path.join(DATA, "start-problem.txt")), ("installer log", log)):
+        print("---", name)
+        print("".join(open(path, encoding="utf-8-sig", errors="replace").readlines()[-120:]) if os.path.exists(path) else "none")
+    from PIL import ImageGrab
+    ImageGrab.grab(all_screens=True).save("update-failed.png")
+    # the same app, started by hand: is it the update, or does it never open here?
+    subprocess.run(["taskkill", "/f", "/t", "/im", "BindStudio.exe"], capture_output=True)
+    subprocess.Popen([EXE])
+    time.sleep(25)
+    print("--- after starting it by hand:", open(os.path.join(DATA, "updates", "settings.json")).read())
+
+
 def run(old_setup, new_setup):
     new = re.search(r"Setup-(.+)\.exe$", new_setup).group(1)
     web = os.path.join(os.path.dirname(os.path.abspath(new_setup)), "web")
@@ -96,6 +116,7 @@ def run(old_setup, new_setup):
             pass
         time.sleep(2)
     else:
+        what_is_wrong(log)
         print(open(settings).read() if os.path.exists(settings) else "no update settings", os.listdir(os.path.dirname(settings)))
         raise SystemExit(f"FAILED: {version_of(EXE)} is installed, and the new version did not open or did not clean up")
     running = subprocess.run(["tasklist", "/fi", "imagename eq BindStudio.exe"], capture_output=True, text=True).stdout
